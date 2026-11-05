@@ -1,0 +1,1 @@
+V9 source mirror only. Development uses project .venv and bci-py/python_demo.py. Run 05-build-portable.cmd on Windows to replace this folder with the frozen current sidecar.

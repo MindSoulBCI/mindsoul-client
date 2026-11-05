@@ -1,0 +1,1 @@
+"""bci-py sidecar package."""

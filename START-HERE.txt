@@ -1,0 +1,3 @@
+Mindsoul1.0 源码包
+首次运行 02-setup.cmd；启动 03-start-hardware.cmd；构建便携包 05-build-portable.cmd。
+详细要求见 README.md。

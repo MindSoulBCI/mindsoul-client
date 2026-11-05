@@ -1,0 +1,118 @@
+{
+  "retrieved_on": "2026-10-18",
+  "endpoint": "http://182.150.59.12:8502/model-api/text/predict-32ch",
+  "operation": {
+    "summary": "Text Model Predict 32Ch",
+    "operationId": "text_model_predict_32ch_model_api_text_predict_32ch_post",
+    "requestBody": {
+      "content": {
+        "multipart/form-data": {
+          "schema": {
+            "$ref": "#/components/schemas/Body_text_model_predict_32ch_model_api_text_predict_32ch_post"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "description": "Successful Response",
+        "content": {
+          "application/json": {
+            "schema": {}
+          }
+        }
+      },
+      "422": {
+        "description": "Validation Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/HTTPValidationError"
+            }
+          }
+        }
+      }
+    }
+  },
+  "request_schema": {
+    "properties": {
+      "file": {
+        "type": "string",
+        "contentMediaType": "application/octet-stream",
+        "title": "File"
+      },
+      "sample_rate_hz": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Sample Rate Hz"
+      },
+      "top_k": {
+        "type": "integer",
+        "title": "Top K",
+        "default": 5
+      }
+    },
+    "type": "object",
+    "required": [
+      "file"
+    ],
+    "title": "Body_text_model_predict_32ch_model_api_text_predict_32ch_post"
+  },
+  "health": {
+    "status": "ok",
+    "service": "MindSoul 32-channel EEG Text API",
+    "model_loaded": true,
+    "device": "cuda",
+    "channel_count": 32,
+    "channel_names": [
+      "Fp1",
+      "Fp2",
+      "AFz",
+      "F7",
+      "F3",
+      "Fz",
+      "F4",
+      "F8",
+      "FT7",
+      "FC3",
+      "FCz",
+      "FC4",
+      "FT8",
+      "T7",
+      "C3",
+      "Cz",
+      "C4",
+      "T8",
+      "TP7",
+      "CP3",
+      "CP4",
+      "TP8",
+      "P7",
+      "P3",
+      "Pz",
+      "P4",
+      "P8",
+      "PO3",
+      "PO4",
+      "O1",
+      "Oz",
+      "O2"
+    ],
+    "reference": "CPz (hardware assumption; vendor confirmation required)",
+    "training_window_sec": 3.302,
+    "theme_checkpoint": "best.pt",
+    "keyword_checkpoint": "best.pt",
+    "limitations": [
+      "cross-subject validation accuracy is low",
+      "scores are not calibrated clinical probabilities",
+      "Pz/O1/O2 used provisional Chisco proxy electrodes during training"
+    ]
+  }
+}

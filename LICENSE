@@ -1,0 +1,29 @@
+# Open Source License
+
+MindSoul client is licensed under a modified version of the Apache License 2.0, with the following additional conditions:
+
+1. MindSoul client may be utilized commercially, including as a component of other applications or as an application development platform for enterprises. Should the conditions below be met, a commercial license must be obtained from the producer:
+
+   a. Multi-tenant service: Unless explicitly authorized by MindSoul in writing, you may not use the MindSoul client source code to operate a multi-tenant environment.
+      - Tenant Definition: Within the context of MindSoul client, one tenant corresponds to one workspace. The workspace provides a separated area for each tenant's data and configurations.
+
+   b. LOGO and copyright information: In the process of using the MindSoul client frontend, you may not remove or modify the LOGO or copyright information in the console or applications. This restriction is inapplicable to uses of MindSoul client that do not involve its frontend.
+      - Frontend Definition: For the purposes of this license, the "frontend" of MindSoul client includes all components located in the `src/` and `public/` directories when running MindSoul client from the raw source code, or the corresponding resources bundled into the distributed desktop package.
+
+2. As a contributor, you should agree that:
+
+   a. The producer can adjust the open-source agreement to be more strict or relaxed as deemed necessary.
+   b. Your contributed code may be used for commercial purposes, including but not limited to its cloud business operations.
+
+Apart from the specific conditions mentioned above, all other rights and restrictions follow the Apache License 2.0. A full copy of the Apache License 2.0 is provided in `LICENSE-APACHE2.0.txt` and at http://www.apache.org/licenses/LICENSE-2.0.
+
+## Materials excluded from this license
+
+The following materials are included only so that this client can run and interoperate with third-party EEG hardware. They are **not** licensed under this license, and their use and redistribution are governed by the respective manufacturers' terms. They are not covered by any grant made here.
+
+- Vendor binary extensions: `bci-py/bci_py/*.pyd`
+- Device drivers: `drivers/huiren/`
+- Vendor protocol documents, manuals and SDK materials: `docs/device-integration/vendor/`
+- Third-party SSVEP implementations: `bci-py/bci_py/project1_ssvep/third_party/`
+
+See `THIRD-PARTY-NOTICES.md` for further details.

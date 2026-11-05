@@ -1,0 +1,22 @@
+{
+  "identifier": "mindsoul-remote",
+  "description": "Capabilities for the remote mindsoul window",
+  "local": false,
+  "windows": ["mindsoul"],
+  "remote": {
+    "urls": [
+      "http://localhost:3012",
+      "http://localhost:3012/*",
+      "https://mindsoul.cn",
+      "https://mindsoul.cn/*"
+    ]
+  },
+  "permissions": [
+    "core:default",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:event:allow-emit",
+    "core:event:allow-emit-to",
+    "core:window:allow-close"
+  ]
+}

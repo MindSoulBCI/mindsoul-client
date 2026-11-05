@@ -1,0 +1,526 @@
+/* Splash / Loading — 已登录后打开 MindSoul 过渡页 */
+.splash-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: #ffffff;
+  gap: 1.25rem;
+}
+
+.splash-logo {
+  width: auto;
+  max-width: 180px;
+  height: auto;
+  max-height: 72px;
+  object-fit: contain;
+  animation: splash-pulse 1.6s ease-in-out infinite;
+}
+
+.splash-text {
+  color: #6b7280;
+  font-size: 0.9375rem;
+  letter-spacing: 0.02em;
+}
+
+@keyframes splash-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* —— Cover login (wireframe / 设计稿还原) —— */
+.cover-page {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  padding: 2rem clamp(1.25rem, 4vw, 2.75rem) 2.5rem;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #333333;
+}
+
+.cover-page--wireframe {
+  font-family:
+    Inter,
+    'Helvetica Neue',
+    Arial,
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+}
+
+.cover-page--role {
+  align-items: stretch;
+}
+
+.cover-page--verify {
+  align-items: center;
+  justify-content: center;
+}
+
+/* 选择登录方式 / 邮箱登录等：整块卡片在视口内水平垂直居中 */
+.cover-page:is(
+  .cover-page--auth-mode,
+  .cover-page--email-login,
+  .cover-page--email-register-verify,
+  .cover-page--username-register,
+  .cover-page--forgot-password-verify
+) {
+  justify-content: center;
+  align-items: center;
+}
+
+.cover-page:is(
+  .cover-page--auth-mode,
+  .cover-page--email-login,
+  .cover-page--email-register-verify,
+  .cover-page--username-register,
+  .cover-page--forgot-password-verify
+) .cover-card--wireframe {
+  width: min(100%, 420px);
+  flex-shrink: 0;
+}
+
+.cover-page--password {
+  align-items: stretch;
+}
+
+.cover-role-header {
+  align-self: flex-start;
+  max-width: 22rem;
+}
+
+.cover-tagline--corner {
+  margin: 0.65rem 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: #333333;
+  text-align: left;
+}
+
+.cover-role-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2.5rem;
+  padding: 2rem 0 3rem;
+}
+
+.cover-role-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #333333;
+  text-align: center;
+}
+
+.cover-role-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(1.5rem, 4vw, 2.5rem);
+  width: 100%;
+  max-width: 520px;
+}
+
+.cover-role-card {
+  flex: 1 1 200px;
+  max-width: 240px;
+  aspect-ratio: 1;
+  min-height: 200px;
+  border: 1px solid #aeb9c8;
+  border-radius: 2px;
+  background:
+    linear-gradient(
+      to top right,
+      transparent calc(50% - 0.5px),
+      #d8dee8 calc(50% - 0.5px),
+      #d8dee8 calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    ),
+    linear-gradient(
+      to top left,
+      transparent calc(50% - 0.5px),
+      #d8dee8 calc(50% - 0.5px),
+      #d8dee8 calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    ),
+    #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cover-role-card:hover {
+  border-color: #8a96a8;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+}
+
+.cover-role-card-label {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #aeb9c8;
+  text-align: center;
+  line-height: 1.45;
+}
+
+.cover-top-label {
+  position: absolute;
+  top: 1.75rem;
+  left: clamp(1.25rem, 4vw, 2.75rem);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #333333;
+  letter-spacing: 0.02em;
+}
+
+.cover-card--wireframe {
+  width: 100%;
+  max-width: 420px;
+  padding: 0 0.25rem 1rem;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.cover-brand {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.cover-logo-img {
+  display: block;
+  width: auto;
+  max-width: min(240px, 100%);
+  height: auto;
+  max-height: 96px;
+  object-fit: contain;
+}
+
+.cover-brand .cover-logo-img {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.cover-logo-img--sm {
+  max-width: 168px;
+  max-height: 56px;
+}
+
+.cover-tagline {
+  margin: 1rem 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: #333333;
+}
+
+.cover-step-title {
+  margin: 0 0 1.75rem;
+  text-align: center;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #333333;
+}
+
+.cover-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.125rem;
+}
+
+.cover-form--narrow {
+  width: 100%;
+  max-width: 360px;
+}
+
+.cover-field {
+  display: block;
+  margin: 0;
+}
+
+.cover-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.cover-input-wrap input {
+  width: 100%;
+  padding: 0.875rem 3rem 0.875rem 0.875rem;
+  border-radius: 2px;
+  border: 1px solid #c5cdd8;
+  background: #ffffff;
+  color: #1a1a1a;
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
+.cover-input-wrap input::placeholder {
+  color: #9ca3af;
+}
+
+.cover-input-wrap--code input {
+  padding-right: 0.875rem;
+}
+
+.cover-input-accent {
+  position: absolute;
+  right: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 2px;
+  background: #f5c542;
+  color: #111111;
+  font-size: 0.95rem;
+  line-height: 1;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.cover-code-row {
+  margin: 0;
+}
+
+.cover-code-row-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.65rem;
+}
+
+.cover-code-row-inner .cover-input-wrap--code {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.cover-code-timer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5rem;
+  min-height: 2.25rem;
+  padding: 0 0.35rem;
+  border: 1px solid #c5cdd8;
+  border-radius: 2px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #333333;
+  background: #fafafa;
+}
+
+.cover-code-actions--inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+
+.cover-wire-btn {
+  padding: 0.55rem 0.85rem;
+  border-radius: 2px;
+  border: 1px solid #c5cdd8;
+  background: #ffffff;
+  color: #333333;
+  font-weight: 600;
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.cover-wire-btn:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #aeb9c8;
+}
+
+.cover-wire-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cover-wire-btn--primary {
+  border-color: #333333;
+  background: #333333;
+  color: #ffffff;
+}
+
+.cover-wire-btn--primary:hover:not(:disabled) {
+  background: #1f1f1f;
+  border-color: #1f1f1f;
+}
+
+.cover-agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  color: #333333;
+  line-height: 1.5;
+  cursor: pointer;
+  text-align: left;
+  justify-content: center;
+}
+
+.cover-agree input {
+  margin-top: 0.15rem;
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  accent-color: #22c55e;
+  border-radius: 2px;
+}
+
+.cover-next-btn {
+  width: 100%;
+  margin-top: 0.35rem;
+  padding-top: 0.7rem;
+  padding-bottom: 0.7rem;
+}
+
+.cover-back-link {
+  align-self: center;
+  margin-top: 1rem;
+  border: none;
+  background: none;
+  color: #6b7280;
+  font: inherit;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0.25rem;
+}
+
+.cover-back-link:hover:not(:disabled) {
+  color: #111827;
+}
+
+.cover-back-link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cover-password-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.cover-brand-corner {
+  align-self: flex-start;
+  max-width: 22rem;
+}
+
+.cover-password-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 2rem 0 2.5rem;
+}
+
+.cover-advanced {
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid #e5e7eb;
+  text-align: left;
+  max-width: 420px;
+  width: 100%;
+  align-self: center;
+}
+
+.cover-page--role .cover-advanced,
+.cover-advanced--footer {
+  align-self: stretch;
+  max-width: none;
+}
+
+.cover-advanced summary {
+  cursor: pointer;
+  color: #6b7280;
+  font-size: 0.78rem;
+  user-select: none;
+}
+
+.cover-advanced-field {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+}
+
+.cover-advanced-field span {
+  font-size: 0.78rem;
+  color: #6b7280;
+}
+
+.cover-advanced-field input {
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border-radius: 2px;
+  border: 1px solid #c5cdd8;
+  background: #ffffff;
+  color: #1a1a1a;
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.cover-error {
+  margin: 1rem 0 0;
+  padding: 0.75rem 0.85rem;
+  border-radius: 2px;
+  font-size: 0.85rem;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  max-width: 420px;
+  width: 100%;
+  align-self: center;
+}
+
+.cover-error--footer {
+  align-self: stretch;
+  max-width: none;
+}
+
+@media (max-width: 520px) {
+  .cover-top-label {
+    position: static;
+    align-self: flex-start;
+    margin-bottom: 0.75rem;
+  }
+
+  .cover-page--verify,
+  .cover-page:is(
+    .cover-page--auth-mode,
+    .cover-page--email-login,
+    .cover-page--email-register-verify,
+    .cover-page--username-register,
+    .cover-page--forgot-password-verify
+  ) {
+    justify-content: flex-start;
+    padding-top: 1.25rem;
+  }
+
+  .cover-code-actions--inline {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .cover-code-actions--inline .cover-wire-btn {
+    flex: 1;
+    min-width: 0;
+  }
+}

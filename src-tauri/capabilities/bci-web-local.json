@@ -1,0 +1,16 @@
+{
+  "identifier": "bci-web-local",
+  "description": "Capabilities for the local bci-web window",
+  "windows": [
+    "bci-web"
+  ],
+  "permissions": [
+    "core:default",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:event:allow-emit",
+    "core:event:allow-emit-to",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-is-fullscreen"
+  ]
+}

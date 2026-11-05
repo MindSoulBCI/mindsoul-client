@@ -1,0 +1,19 @@
+[project]
+name = "bci-xrdemo"
+version = "0.1.0"
+description = "XR端协议Demo"
+requires-python = ">=3.10"
+dependencies = [
+    "aiohttp>=3.9.0",
+    "textual>=0.50.0",
+]
+
+[project.scripts]
+bci-xrdemo = "bci_xrdemo.__main__:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+asyncio-mode = "auto"

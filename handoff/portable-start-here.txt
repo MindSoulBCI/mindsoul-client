@@ -1,0 +1,3 @@
+Mindsoul1.0 Windows 便携版
+完整解压后运行 START-HARDWARE.cmd。请勿单独移动 mindsoul.exe 或删除 resources。
+离线回放使用 START-REPLAY.cmd。慧仁串口诊断使用 18-diagnose-huiren-usb.cmd。

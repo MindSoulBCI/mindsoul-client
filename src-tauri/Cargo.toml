@@ -1,0 +1,49 @@
+[package]
+name = "mindsoul"
+version = "1.0.0"
+description = "MindSoul desktop application"
+authors = ["you"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+anyhow = "1"
+reqwest = { version = "0.12", features = ["json", "multipart", "rustls-tls"] }
+tauri = { version = "=2.10.2", features = ["devtools", "test"] }
+tauri-runtime = "=2.10.0"
+tauri-runtime-wry = "=2.10.0"
+tauri-macros = "=2.5.4"
+tauri-utils = "=2.8.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+tokio = { version = "1", features = ["io-util", "net", "sync", "time"] }
+if-addrs = "0.13"
+url = "2"
+axum = "0.8"
+tower-http = { version = "0.6", features = ["fs"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "time"] }
+tracing-appender = "0.2"
+chrono = "0.4"
+zip = "2"
+
+[features]
+default = []
+custom-protocol = ["tauri/custom-protocol"]
+
+# 优化开发模式下的依赖编译速度
+[profile.dev]
+opt-level = 0
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = 3
+strip = true

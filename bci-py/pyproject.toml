@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bci-py"
+version = "1.0.0"
+description = "Python sidecar for bci-desktop"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "pyedflib", "mne", "scikit-learn", "matplotlib", "pyserial>=3.5,<4"]
+
+[project.scripts]
+bci-py = "bci_py.demo:main"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["bci_py*"]
+
+[tool.setuptools.package-data]
+"bci_py.project1_ssvep" = ["third_party/**/*"]
