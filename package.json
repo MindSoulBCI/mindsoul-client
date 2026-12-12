@@ -1,6 +1,6 @@
 {
   "name": "mindsoul",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "MindSoul desktop application",
   "scripts": {
     "dev": "vite",
@@ -8,7 +8,9 @@
     "bundle:current": "cargo tauri build",
     "prepare:bundle": "npm run build",
     "test": "vitest run",
-    "tauri": "cargo tauri"
+    "tauri": "cargo tauri",
+    "test:robot": "node --test public/bci-web/robot-paradigm-check.mjs",
+    "test:collection": "node --test public/bci-web/collection-check.mjs public/bci-web/research-check.mjs public/bci-web/robot-paradigm-check.mjs public/desktop-auth-check.mjs public/bci-web/collection-update-check.mjs public/bci-web/display-export-check.mjs public/bci-web/release-metering-check.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.10.1",

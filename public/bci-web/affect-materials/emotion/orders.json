@@ -1,0 +1,89 @@
+{
+  "source": "V1 supplied protocol; V2-V6 newly constructed rotations, not published original orders",
+  "orders": {
+    "V1": [
+      "VID_712",
+      "VID_1013",
+      "VID_122",
+      "VID_1005",
+      "VID_522",
+      "VID_121",
+      "VID_517",
+      "VID_119",
+      "VID_1007",
+      "VID_108",
+      "VID_1004",
+      "VID_508"
+    ],
+    "V2": [
+      "VID_1013",
+      "VID_122",
+      "VID_1005",
+      "VID_522",
+      "VID_121",
+      "VID_517",
+      "VID_119",
+      "VID_1007",
+      "VID_108",
+      "VID_1004",
+      "VID_508",
+      "VID_712"
+    ],
+    "V3": [
+      "VID_1005",
+      "VID_522",
+      "VID_121",
+      "VID_517",
+      "VID_119",
+      "VID_1007",
+      "VID_108",
+      "VID_1004",
+      "VID_508",
+      "VID_712",
+      "VID_1013",
+      "VID_122"
+    ],
+    "V4": [
+      "VID_517",
+      "VID_119",
+      "VID_1007",
+      "VID_108",
+      "VID_1004",
+      "VID_508",
+      "VID_712",
+      "VID_1013",
+      "VID_122",
+      "VID_1005",
+      "VID_522",
+      "VID_121"
+    ],
+    "V5": [
+      "VID_119",
+      "VID_1007",
+      "VID_108",
+      "VID_1004",
+      "VID_508",
+      "VID_712",
+      "VID_1013",
+      "VID_122",
+      "VID_1005",
+      "VID_522",
+      "VID_121",
+      "VID_517"
+    ],
+    "V6": [
+      "VID_108",
+      "VID_1004",
+      "VID_508",
+      "VID_712",
+      "VID_1013",
+      "VID_122",
+      "VID_1005",
+      "VID_522",
+      "VID_121",
+      "VID_517",
+      "VID_119",
+      "VID_1007"
+    ]
+  }
+}

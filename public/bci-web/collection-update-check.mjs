@@ -1,0 +1,23 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {RobotSession,PARADIGMS} from './robot-paradigm-engine.js';
+import {ResearchCollection} from './research-collection.js';
+const design=JSON.parse(fs.readFileSync(new URL('./research-assets/design.json',import.meta.url)));
+function component(){
+ const host={pyStreaming:true,isRecording:false,collectionPending:0,eegLastFrameAt:performance.now(),events:[],async beginCollection(task){this.isRecording=true;this.collectionActive={task}},async collectionEvent(type,row){this.events.push(row);return true},async finishCollection(){this.isRecording=false;this.collectionActive=null}};
+ const texts=[];const canvas={width:0,height:0,getContext:()=>({fillRect(){},fillText:t=>texts.push(t),drawImage(){}})};
+ const stage={clientWidth:960,async requestFullscreen(){globalThis.document.fullscreenElement=this}};
+ const c={...ResearchCollection.data(),kind:'eeg-image',$root:host,$refs:{canvas,stage},design,clock:{start(seconds){this.duration=seconds;this.deadline=performance.now()+seconds*1000},due(){return 'wait'}},images:new Map([[1,{}]])};
+ for(const [k,v] of Object.entries(ResearchCollection.computed))Object.defineProperty(c,k,{get:()=>v.call(c)});
+ for(const [k,v] of Object.entries(ResearchCollection.methods))c[k]=v.bind(c);
+ c.measureRefresh=async()=>60;
+ return {c,host,texts};
+}
+test('robot formal recording can start without practice for every paradigm',()=>{for(const kind of ['fingers','directions']){const r=new RobotSession({kind,subject:'P',session:'S',seed:3});r.begin(true);assert.equal(r.mode,'formal');assert.equal(r.order.length,kind==='fingers'?100:80);assert.ok(!r.events.some(e=>e.mode==='practice'));}});
+test('formal restart after stop never enters practice',()=>{const a=new RobotSession({kind:'fingers',subject:'P',session:'S',seed:3});a.begin(true);a.stop();const b=new RobotSession({kind:'fingers',subject:'P',session:'S',seed:3});b.begin(true);assert.equal(b.mode,'formal');assert.equal(b.phase,'prep');});
+test('continuing at group 2 retains original group IDs and class balance',()=>{for(const kind of ['fingers','directions']){const r=new RobotSession({kind,subject:'P',session:'S',seed:3});r.begin(true,1);assert.equal(r.block,1);assert.equal(r.phase,kind==='directions'?'cue':'prep');assert.equal(r.events.find(e=>e.type==='block_start').run_id,2);for(const c of PARADIGMS[kind].classes)assert.equal(r.order.filter(e=>e.key===c.key).length,PARADIGMS[kind].repeats);}});
+test('image formal start shows briefing before starting recording',async()=>{globalThis.document={fullscreenElement:null};const {c,host}=component();await c.start(false);assert.equal(c.status,'briefing');assert.equal(host.isRecording,false);assert.equal(c.pendingPractice,false);});
+test('image formal starts without practice, shows fixation for full baseline, and then begins stimuli',async()=>{globalThis.document={fullscreenElement:null};globalThis.window={screen:{width:1920}};const {c,host,texts}=component();await c.start(false,true);assert.equal(c.practiceApproved,false);assert.equal(c.status,'running');assert.equal(c.phase,'baseline');assert.equal(host.isRecording,true);assert.equal(c.clock.duration,120);assert.ok(texts.includes('+'));assert.equal(c.events.filter(e=>e.type==='STIM_ONSET').length,0);c.advance();assert.equal(c.phase,'image');assert.ok(c.events.some(e=>e.type==='BASELINE_OFFSET'));assert.ok(c.events.some(e=>e.type==='STIM_ONSET'));});
+test('space during baseline is recorded without counting a false alarm or carrying a stimulus label',async()=>{globalThis.document={fullscreenElement:null};const {c}=component();await c.start(false,true);c.response({code:'Space',timeStamp:performance.now()});const e=c.events.at(-1);assert.equal(e.type,'RESPONSE');assert.equal(e.event_code,3);assert.equal(e.exclude_from_training,true);assert.equal(e.response_context,'baseline');assert.equal(e.stimulus_id,undefined);assert.equal(c.score.falseAlarms,0);});
+test('space is captured even with focused button and repeat keydown is ignored',async()=>{globalThis.document={fullscreenElement:null,addEventListener(){},removeEventListener(){}};const oldFetch=globalThis.fetch;globalThis.fetch=async()=>({ok:true,json:async()=>design});globalThis.requestAnimationFrame=()=>1;const {c}=component();c.loop=()=>{};await ResearchCollection.mounted.call(c);c.status='running';c.phase='image';let count=0;c.response=()=>count++;const key={target:{tagName:'BUTTON'},code:'Space',preventDefault(){},stopPropagation(){},repeat:false};c.keyHandler(key);c.keyHandler({...key,repeat:true});assert.equal(count,1);globalThis.fetch=oldFetch;});

@@ -3,7 +3,7 @@ import { ssvepCalibrationMixin } from './ssvep-calibration.js';
 function app() {
   const s=ssvepCalibrationMixin.data();
   for(const [name,f] of Object.entries(ssvepCalibrationMixin.methods))s[name]=f.bind(s);
-  s.hasBridge=true;s.formatError=e=>e.message;s.pyStreaming=true;
+  s.beginCollection=vi.fn(async()=>({}));s.collectionEvent=vi.fn(async()=>true);s.finishCollection=vi.fn(async()=>({}));s.hasBridge=true;s.formatError=e=>e.message;s.pyStreaming=true;
   return s;
 }
 describe('SSVEP calibration controls',()=>{

@@ -1,0 +1,27 @@
+[
+  {
+    "name": "video_database.csv",
+    "url": "https://www.psycharchives.org/rest/bitstreams/b418d053-cd10-4c66-a43a-046586bb4d3c/retrieve",
+    "md5": "53021d3819c26e4c053f62b70020fb24"
+  },
+  {
+    "name": "video_database.xlsx",
+    "url": "https://www.psycharchives.org/rest/bitstreams/82c9bca8-0051-4c30-aac6-a0e6e5904a5d/retrieve",
+    "md5": "3c03939639dca03db045db0ed2d7f21b"
+  },
+  {
+    "name": "video_data.csv",
+    "url": "https://www.psycharchives.org/rest/bitstreams/dc95bddf-2b5c-48ff-916f-89de10694355/retrieve",
+    "md5": "142801a38b1ee040cacd5bb3f34919dc"
+  },
+  {
+    "name": "video_data_codebook.csv",
+    "url": "https://www.psycharchives.org/rest/bitstreams/0d1a93bf-7154-4db1-adf8-5668b09bccb1/retrieve",
+    "md5": "7b44e7baadb4722147bf91bd85ed1523"
+  },
+  {
+    "name": "README.txt",
+    "url": "https://www.psycharchives.org/rest/bitstreams/7a53bd3f-a453-48a4-a841-ebd805d69b69/retrieve",
+    "md5": "a0c649a8223143a95ec78f0187f51332"
+  }
+]

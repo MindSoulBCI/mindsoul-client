@@ -7,11 +7,11 @@ poll its job URL, then download the returned artifacts.
 
 | Item | Remote path |
 |---|---|
-| Original E2fNet model definition | `/home/research/eeg-fmri/distill_eeg2fmri-edf/models.py` |
-| EDF adapter | `/home/research/eeg-fmri/distill_eeg2fmri-edf/edf_to_fmri.py` |
-| API implementation | `/home/research/eeg-fmri/distill_eeg2fmri-edf/edf_api.py` |
-| Production checkpoint | `/home/research/eeg-fmri/releases/natview-distilled-e2fnet-prod-v1/final.pth` |
-| MNI reference | `/home/research/eeg-fmri/releases/natview-distilled-e2fnet-prod-v1/mni_reference_64x64x30.nii.gz` |
+| Original E2fNet model definition | `<模型服务目录>/distill_eeg2fmri-edf/models.py` |
+| EDF adapter | `<模型服务目录>/distill_eeg2fmri-edf/edf_to_fmri.py` |
+| API implementation | `<模型服务目录>/distill_eeg2fmri-edf/edf_api.py` |
+| Production checkpoint | `<模型服务目录>/releases/natview-distilled-e2fnet-prod-v1/final.pth` |
+| MNI reference | `<模型服务目录>/releases/natview-distilled-e2fnet-prod-v1/mni_reference_64x64x30.nii.gz` |
 
 ## Contract
 

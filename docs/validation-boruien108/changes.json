@@ -1,0 +1,28 @@
+{
+  "modifiedExistingFiles": [
+    "RELEASE-NOTES.md",
+    "VALIDATION.md",
+    "package.json",
+    "package-lock.json",
+    "README.md",
+    "bci-py/bci-py.spec",
+    "bci-py/pyproject.toml",
+    "handoff/windows.ps1",
+    "src-tauri/Cargo.toml",
+    "src-tauri/tauri.conf.json",
+    "public/bci-web/app-state.js",
+    "public/bci-web/app.js",
+    "public/bci-web/index.html",
+    "bci-py/bci_py/device_profiles.py",
+    "bci-py/bci_py/service.py"
+  ],
+  "verifiedUnchangedModules": [
+    "bci-py/bci_py/huiren_adapter.py",
+    "bci-py/bci_py/huiren_protocol.py",
+    "bci-py/bci_py/neuracle_adapter.py",
+    "bci-py/bci_py/neuracle_stream.py",
+    "bci-py/bci_py/local_ssvep.py",
+    "bci-py/bci_py/mi_workbench.py",
+    "public/bci-web/attention-mixin.js"
+  ]
+}

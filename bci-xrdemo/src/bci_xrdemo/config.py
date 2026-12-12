@@ -9,9 +9,9 @@ BROADCAST_ADDR = os.environ.get("BROADCAST_ADDR", "255.255.255.255")
 
 DEFAULT_BACKEND_URL = "https://mindsoul.cn"
 
-DEFAULT_XR_USERNAME = os.environ.get("XR_USERNAME", "xr_user")
-DEFAULT_XR_PASSWORD = os.environ.get("XR_PASSWORD", "password123")
-XR_USER_ID = os.environ.get("XR_USER_ID", "2")
+DEFAULT_XR_USERNAME = os.environ.get("XR_USERNAME", "")
+DEFAULT_XR_PASSWORD = os.environ.get("XR_PASSWORD", "")
+XR_USER_ID = os.environ.get("XR_USER_ID", "")
 
 TOKEN_EXPIRE_SECONDS = 60
 HEARTBEAT_INTERVAL = 1.0

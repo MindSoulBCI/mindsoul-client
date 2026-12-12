@@ -5,6 +5,7 @@ export interface ApiResult<T> {
 }
 
 export interface AuthSession {
+  backendBaseUrl?: string;
   id: number;
   username: string;
   token: string;

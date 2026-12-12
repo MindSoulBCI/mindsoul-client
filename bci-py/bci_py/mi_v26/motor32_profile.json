@@ -1,0 +1,10 @@
+{
+  "name": "Motor-32",
+  "channels": [
+    "Fc5", "Fc3", "Fc1", "Fcz", "Fc2", "Fc4", "Fc6",
+    "C5", "C3", "C1", "Cz", "C2", "C4", "C6",
+    "Cp5", "Cp3", "Cp1", "Cpz", "Cp2", "Cp4", "Cp6",
+    "F3", "Fz", "F4", "T7", "T8", "P3", "Pz", "P4",
+    "Po3", "Po4", "Oz"
+  ]
+}

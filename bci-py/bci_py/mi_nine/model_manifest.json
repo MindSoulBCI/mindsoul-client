@@ -1,0 +1,44 @@
+{
+  "format": "mindsoul-mi-nine-pretrained-v1",
+  "name": "V26 MI-Nine",
+  "modelVersion": "ea-eegnet-recallprotected-restrescue-v26-nine-v1",
+  "channels": [
+    "F3",
+    "FZ",
+    "F4",
+    "C3",
+    "CZ",
+    "C4",
+    "P3",
+    "PZ",
+    "P4"
+  ],
+  "labels": [
+    "left_hand",
+    "right_hand",
+    "feet",
+    "rest"
+  ],
+  "architecture": "v26-eegnet-ensemble-riemann-v1",
+  "preprocessing": {
+    "reference": "average_selected",
+    "band": [
+      8,
+      30
+    ],
+    "targetSamplingRate": 80,
+    "windowSeconds": 3.5,
+    "onsetOffsetSeconds": 0.5,
+    "units": "volts"
+  },
+  "files": {
+    "deployment_parameters.json": "b71bff62a2658bb7ef8bf7977d5825fc138fcf9efd0d6fffe5c5168a7cb01b03",
+    "deployment_parameters.npz": "15fda0f1ee5863fd5f5561da6f39b6b6ebefc3e21b5f5a85348e09272dda5623",
+    "inference_reference.npz": "b7b7e58cfb7cc8b3d5b9b0fce4d2fd1689a2f3ae1544384bc9c7ccb8ca26d00c",
+    "member_20260922_v26.pt": "c4715710e009d18cbe88cef55c578b209a1116a4f8233afc22b30464c4269a5b",
+    "member_20261002_v26.pt": "7e4d0f9f634e84246e9cd506d40acce664a926b281e9490d08f1c8b8dc2123c7",
+    "member_20261117_v26.pt": "f3bb19438c0012cd4091fe354b3f75c3fd550277b0da48f3f1f27f49098456f7",
+    "metrics_v26.json": "277798562f21c0abfd74a5df43444c845df2ac550bd7e1cf3a175bf68466e899"
+  },
+  "trainingFingerprint": "a80f5a2744f4ddcab21a530fec8ea6a79ab06dd6ff860de7dc3890e9920387b4"
+}

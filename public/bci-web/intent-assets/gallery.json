@@ -1,0 +1,962 @@
+[
+  {
+    "stimulus_id": "1",
+    "concept": "喝水",
+    "file": "stimuli/intent/intent_001_喝水.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "2",
+    "concept": "吃饭",
+    "file": "stimuli/intent/intent_002_吃饭.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "3",
+    "concept": "喝汤",
+    "file": "stimuli/intent/intent_003_喝汤.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "4",
+    "concept": "喝牛奶",
+    "file": "stimuli/intent/intent_004_喝牛奶.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "5",
+    "concept": "喝茶",
+    "file": "stimuli/intent/intent_005_喝茶.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "6",
+    "concept": "喝咖啡",
+    "file": "stimuli/intent/intent_006_喝咖啡.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "7",
+    "concept": "吃水果",
+    "file": "stimuli/intent/intent_007_吃水果.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "8",
+    "concept": "吃面条",
+    "file": "stimuli/intent/intent_008_吃面条.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "9",
+    "concept": "吃面包",
+    "file": "stimuli/intent/intent_009_吃面包.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "10",
+    "concept": "加水",
+    "file": "stimuli/intent/intent_010_加水.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "11",
+    "concept": "加饭",
+    "file": "stimuli/intent/intent_011_加饭.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "12",
+    "concept": "停止进食",
+    "file": "stimuli/intent/intent_012_停止进食.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "13",
+    "concept": "睡觉",
+    "file": "stimuli/intent/intent_013_睡觉.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "14",
+    "concept": "起床",
+    "file": "stimuli/intent/intent_014_起床.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "15",
+    "concept": "躺下",
+    "file": "stimuli/intent/intent_015_躺下.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "16",
+    "concept": "坐下",
+    "file": "stimuli/intent/intent_016_坐下.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "17",
+    "concept": "站起来",
+    "file": "stimuli/intent/intent_017_站起来.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "18",
+    "concept": "翻身",
+    "file": "stimuli/intent/intent_018_翻身.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "19",
+    "concept": "盖被子",
+    "file": "stimuli/intent/intent_019_盖被子.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "20",
+    "concept": "掀被子",
+    "file": "stimuli/intent/intent_020_掀被子.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "21",
+    "concept": "换衣服",
+    "file": "stimuli/intent/intent_021_换衣服.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "22",
+    "concept": "穿鞋",
+    "file": "stimuli/intent/intent_022_穿鞋.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "23",
+    "concept": "脱鞋",
+    "file": "stimuli/intent/intent_023_脱鞋.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "24",
+    "concept": "休息",
+    "file": "stimuli/intent/intent_024_休息.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "25",
+    "concept": "上厕所",
+    "file": "stimuli/intent/intent_025_上厕所.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "26",
+    "concept": "洗手",
+    "file": "stimuli/intent/intent_026_洗手.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "27",
+    "concept": "洗脸",
+    "file": "stimuli/intent/intent_027_洗脸.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "28",
+    "concept": "刷牙",
+    "file": "stimuli/intent/intent_028_刷牙.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "29",
+    "concept": "洗澡",
+    "file": "stimuli/intent/intent_029_洗澡.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "30",
+    "concept": "擦汗",
+    "file": "stimuli/intent/intent_030_擦汗.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "31",
+    "concept": "擦嘴",
+    "file": "stimuli/intent/intent_031_擦嘴.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "32",
+    "concept": "梳头",
+    "file": "stimuli/intent/intent_032_梳头.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "33",
+    "concept": "剪指甲",
+    "file": "stimuli/intent/intent_033_剪指甲.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "34",
+    "concept": "换尿垫",
+    "file": "stimuli/intent/intent_034_换尿垫.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "35",
+    "concept": "倒垃圾",
+    "file": "stimuli/intent/intent_035_倒垃圾.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "36",
+    "concept": "打扫",
+    "file": "stimuli/intent/intent_036_打扫.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "37",
+    "concept": "求助",
+    "file": "stimuli/intent/intent_037_求助.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "38",
+    "concept": "叫医生",
+    "file": "stimuli/intent/intent_038_叫医生.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "39",
+    "concept": "叫护士",
+    "file": "stimuli/intent/intent_039_叫护士.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "40",
+    "concept": "吃药",
+    "file": "stimuli/intent/intent_040_吃药.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "41",
+    "concept": "测体温",
+    "file": "stimuli/intent/intent_041_测体温.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "42",
+    "concept": "量血压",
+    "file": "stimuli/intent/intent_042_量血压.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "43",
+    "concept": "吸氧",
+    "file": "stimuli/intent/intent_043_吸氧.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "44",
+    "concept": "按摩",
+    "file": "stimuli/intent/intent_044_按摩.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "45",
+    "concept": "调整枕头",
+    "file": "stimuli/intent/intent_045_调整枕头.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "46",
+    "concept": "抬高床头",
+    "file": "stimuli/intent/intent_046_抬高床头.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "47",
+    "concept": "调低床头",
+    "file": "stimuli/intent/intent_047_调低床头.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "48",
+    "concept": "扶我起来",
+    "file": "stimuli/intent/intent_048_扶我起来.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "49",
+    "concept": "口渴",
+    "file": "stimuli/intent/intent_049_口渴.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "50",
+    "concept": "饥饿",
+    "file": "stimuli/intent/intent_050_饥饿.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "51",
+    "concept": "吃饱",
+    "file": "stimuli/intent/intent_051_吃饱.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "52",
+    "concept": "困倦",
+    "file": "stimuli/intent/intent_052_困倦.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "53",
+    "concept": "太热",
+    "file": "stimuli/intent/intent_053_太热.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "54",
+    "concept": "太冷",
+    "file": "stimuli/intent/intent_054_太冷.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "55",
+    "concept": "头痛",
+    "file": "stimuli/intent/intent_055_头痛.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "56",
+    "concept": "肚子痛",
+    "file": "stimuli/intent/intent_056_肚子痛.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "57",
+    "concept": "胸口不适",
+    "file": "stimuli/intent/intent_057_胸口不适.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "58",
+    "concept": "恶心",
+    "file": "stimuli/intent/intent_058_恶心.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "59",
+    "concept": "发痒",
+    "file": "stimuli/intent/intent_059_发痒.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "60",
+    "concept": "呼吸困难",
+    "file": "stimuli/intent/intent_060_呼吸困难.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "61",
+    "concept": "向前走",
+    "file": "stimuli/intent/intent_061_向前走.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "62",
+    "concept": "后退",
+    "file": "stimuli/intent/intent_062_后退.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "63",
+    "concept": "向左转",
+    "file": "stimuli/intent/intent_063_向左转.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "64",
+    "concept": "向右转",
+    "file": "stimuli/intent/intent_064_向右转.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "65",
+    "concept": "停下",
+    "file": "stimuli/intent/intent_065_停下.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "66",
+    "concept": "回家",
+    "file": "stimuli/intent/intent_066_回家.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "67",
+    "concept": "出门",
+    "file": "stimuli/intent/intent_067_出门.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "68",
+    "concept": "去医院",
+    "file": "stimuli/intent/intent_068_去医院.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "69",
+    "concept": "坐轮椅",
+    "file": "stimuli/intent/intent_069_坐轮椅.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "70",
+    "concept": "推轮椅",
+    "file": "stimuli/intent/intent_070_推轮椅.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "71",
+    "concept": "上楼",
+    "file": "stimuli/intent/intent_071_上楼.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "72",
+    "concept": "下楼",
+    "file": "stimuli/intent/intent_072_下楼.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "73",
+    "concept": "开灯",
+    "file": "stimuli/intent/intent_073_开灯.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "74",
+    "concept": "关灯",
+    "file": "stimuli/intent/intent_074_关灯.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "75",
+    "concept": "开门",
+    "file": "stimuli/intent/intent_075_开门.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "76",
+    "concept": "关门",
+    "file": "stimuli/intent/intent_076_关门.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "77",
+    "concept": "开窗",
+    "file": "stimuli/intent/intent_077_开窗.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "78",
+    "concept": "关窗",
+    "file": "stimuli/intent/intent_078_关窗.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "79",
+    "concept": "开空调",
+    "file": "stimuli/intent/intent_079_开空调.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "80",
+    "concept": "开风扇",
+    "file": "stimuli/intent/intent_080_开风扇.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "81",
+    "concept": "拉开窗帘",
+    "file": "stimuli/intent/intent_081_拉开窗帘.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "82",
+    "concept": "拉上窗帘",
+    "file": "stimuli/intent/intent_082_拉上窗帘.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "83",
+    "concept": "调大音量",
+    "file": "stimuli/intent/intent_083_调大音量.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "84",
+    "concept": "调小音量",
+    "file": "stimuli/intent/intent_084_调小音量.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "85",
+    "concept": "打电话",
+    "file": "stimuli/intent/intent_085_打电话.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "86",
+    "concept": "视频通话",
+    "file": "stimuli/intent/intent_086_视频通话.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "87",
+    "concept": "叫家人",
+    "file": "stimuli/intent/intent_087_叫家人.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "88",
+    "concept": "听我说",
+    "file": "stimuli/intent/intent_088_听我说.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "89",
+    "concept": "再说一遍",
+    "file": "stimuli/intent/intent_089_再说一遍.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "90",
+    "concept": "安静",
+    "file": "stimuli/intent/intent_090_安静.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "91",
+    "concept": "谢谢",
+    "file": "stimuli/intent/intent_091_谢谢.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "92",
+    "concept": "再见",
+    "file": "stimuli/intent/intent_092_再见.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "93",
+    "concept": "看电视",
+    "file": "stimuli/intent/intent_093_看电视.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "94",
+    "concept": "听音乐",
+    "file": "stimuli/intent/intent_094_听音乐.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "95",
+    "concept": "看书",
+    "file": "stimuli/intent/intent_095_看书.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "96",
+    "concept": "散步",
+    "file": "stimuli/intent/intent_096_散步.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "97",
+    "concept": "锻炼",
+    "file": "stimuli/intent/intent_097_锻炼.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "98",
+    "concept": "拍照",
+    "file": "stimuli/intent/intent_098_拍照.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "99",
+    "concept": "写字",
+    "file": "stimuli/intent/intent_099_写字.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "100",
+    "concept": "使用电脑",
+    "file": "stimuli/intent/intent_100_使用电脑.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "101",
+    "concept": "高兴",
+    "file": "stimuli/intent/intent_101_高兴.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "102",
+    "concept": "难过",
+    "file": "stimuli/intent/intent_102_难过.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "103",
+    "concept": "害怕",
+    "file": "stimuli/intent/intent_103_害怕.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "104",
+    "concept": "生气",
+    "file": "stimuli/intent/intent_104_生气.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "105",
+    "concept": "担心",
+    "file": "stimuli/intent/intent_105_担心.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "106",
+    "concept": "孤独",
+    "file": "stimuli/intent/intent_106_孤独.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "107",
+    "concept": "无聊",
+    "file": "stimuli/intent/intent_107_无聊.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "108",
+    "concept": "放松",
+    "file": "stimuli/intent/intent_108_放松.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "109",
+    "concept": "确认",
+    "file": "stimuli/intent/intent_109_确认.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "110",
+    "concept": "取消",
+    "file": "stimuli/intent/intent_110_取消.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "111",
+    "concept": "重新选择",
+    "file": "stimuli/intent/intent_111_重新选择.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "112",
+    "concept": "继续",
+    "file": "stimuli/intent/intent_112_继续.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "113",
+    "concept": "暂停",
+    "file": "stimuli/intent/intent_113_暂停.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "114",
+    "concept": "结束",
+    "file": "stimuli/intent/intent_114_结束.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "115",
+    "concept": "等待",
+    "file": "stimuli/intent/intent_115_等待.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "116",
+    "concept": "更多",
+    "file": "stimuli/intent/intent_116_更多.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "117",
+    "concept": "少一点",
+    "file": "stimuli/intent/intent_117_少一点.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "118",
+    "concept": "快一点",
+    "file": "stimuli/intent/intent_118_快一点.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "119",
+    "concept": "慢一点",
+    "file": "stimuli/intent/intent_119_慢一点.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  },
+  {
+    "stimulus_id": "120",
+    "concept": "换一个",
+    "file": "stimuli/intent/intent_120_换一个.png",
+    "split": "train",
+    "repetitions": "20",
+    "is_target": "0"
+  }
+]

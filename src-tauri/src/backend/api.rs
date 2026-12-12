@@ -29,13 +29,13 @@ impl AppConfigState {
     pub async fn set_backend_base_url(&self, backend_base_url: Option<String>) {
         let mut state = self.inner.lock().await;
         state.backend_base_url =
-            backend_base_url.unwrap_or_else(|| DEFAULT_BACKEND_BASE_URL.to_string());
+            backend_base_url.unwrap_or_else(|| std::env::var("MINDSOUL_BACKEND_URL").unwrap_or_else(|_| DEFAULT_BACKEND_BASE_URL.to_string()));
     }
 
     pub async fn backend_base_url(&self) -> String {
         let state = self.inner.lock().await;
         if state.backend_base_url.is_empty() {
-            DEFAULT_BACKEND_BASE_URL.to_string()
+            std::env::var("MINDSOUL_BACKEND_URL").unwrap_or_else(|_| DEFAULT_BACKEND_BASE_URL.to_string())
         } else {
             state.backend_base_url.clone()
         }
@@ -72,6 +72,7 @@ struct BackendSessionContext {
     auth_token: Option<String>,
     refresh_token: Option<String>,
     current_user_id: Option<u64>,
+    epoch: u64,
 }
 
 impl BackendSessionState {
@@ -83,6 +84,7 @@ impl BackendSessionState {
     ) {
         let mut state = self.inner.lock().await;
         if auth_token.is_some() {
+            if state.auth_token.is_none() || (current_user_id.is_some() && state.current_user_id != current_user_id) { state.epoch = state.epoch.wrapping_add(1); }
             state.auth_token = auth_token;
         }
         if refresh_token.is_some() {
@@ -92,6 +94,13 @@ impl BackendSessionState {
             state.current_user_id = current_user_id;
         }
     }
+
+    pub async fn desktop_snapshot(&self) -> serde_json::Value {
+        let s = self.inner.lock().await;
+        serde_json::json!({"token":s.auth_token,"refreshToken":s.refresh_token,"userId":s.current_user_id,"epoch":s.epoch})
+    }
+
+    pub async fn metering_auth(&self)->Option<(u64,String)>{let s=self.inner.lock().await;Some((s.current_user_id?,s.auth_token.clone()?))}
 
     pub async fn auth_token(&self) -> Option<String> {
         self.inner.lock().await.auth_token.clone()
@@ -112,6 +121,7 @@ impl BackendSessionState {
 
     pub async fn clear(&self) {
         let mut state = self.inner.lock().await;
+        state.epoch = state.epoch.wrapping_add(1);
         state.auth_token = None;
         state.refresh_token = None;
         state.current_user_id = None;
@@ -267,12 +277,14 @@ impl BackendApi {
 
         if let Some(exp_secs) = exp {
             if exp_secs > now_secs + EXPIRY_BUFFER_SECS {
+                let profile = BackendClient::new(resolved_base_url.clone()).get_current_user(&token)
+                    .await.map_err(|e| e.to_string())?;
+                let id = profile["id"].as_u64().ok_or("登录账户缺少有效用户 ID，请重新登录")?;
                 let session = AuthSession {
-                    id: None,
-                    username: None,
-                    token,
-                    refresh_token,
-                    role: None,
+                    id: Some(id),
+                    username: profile["username"].as_str().map(str::to_owned),
+                    token, refresh_token,
+                    role: profile["role"].as_str().map(str::to_owned),
                 };
                 Self::store_session(
                     config_state,
@@ -288,10 +300,13 @@ impl BackendApi {
         match refresh_token {
             Some(rt) if !rt.is_empty() => {
                 let client = BackendClient::new(resolved_base_url.clone());
-                let session = client
+                let mut session = client
                     .refresh_token(&rt)
                     .await
                     .map_err(|error| error.to_string())?;
+                let profile = client.get_current_user(&session.token).await.map_err(|e|e.to_string())?;
+                session.id = Some(profile["id"].as_u64().ok_or("登录账户缺少有效用户 ID")?);
+                session.username = profile["username"].as_str().map(str::to_owned);
                 Self::store_session(
                     config_state,
                     session_state,
@@ -538,7 +553,7 @@ impl BackendApi {
     ) -> String {
         let resolved = backend_base_url
             .filter(|value| !value.trim().is_empty())
-            .unwrap_or_else(|| DEFAULT_BACKEND_BASE_URL.to_string());
+            .unwrap_or_else(|| std::env::var("MINDSOUL_BACKEND_URL").unwrap_or_else(|_| DEFAULT_BACKEND_BASE_URL.to_string()));
         config_state
             .set_backend_base_url(Some(resolved.clone()))
             .await;

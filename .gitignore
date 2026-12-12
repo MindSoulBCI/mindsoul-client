@@ -15,4 +15,9 @@ logs/
 .env
 .env.*
 !.env.example
-Mindsoul1.0-Windows-Portable.zip
+Mindsoul*-Windows-Portable.zip
+
+*.key
+*.pem
+*.pfx
+*.log

@@ -1,6 +1,7 @@
 """BDF recording interfaces and implementations."""
 
 import json
+import csv
 import logging
 import os
 import threading
@@ -13,6 +14,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pyedflib
+
+from .recording_names import recording_name, acquisition_folder
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +67,7 @@ class BdfWriter:
         self.filename = filename
         self.bdf: Optional[pyedflib.EdfWriter] = None
         self._start_time = datetime.now()
+        self._data_started = False
 
     def open(
         self,
@@ -105,12 +109,18 @@ class BdfWriter:
     def write_data(self, data: np.ndarray):
         """Write EEG data chunks. Shape: (n_channels, n_samples)"""
         if self.bdf is not None:
+            if not self._data_started and data.shape[1]:
+                # EDFLib's annotation-only close path only finalizes one annotation
+                # signal correctly. Increase capacity only once real EEG is present.
+                self.bdf.set_number_of_annotation_signals(16)
+                self._data_started = True
             self.bdf.writeSamples(data)
 
     def write_marker(self, onset_seconds: float, description: str, duration_seconds: float = 1):
         """Write a marker event."""
         if self.bdf is not None:
-            self.bdf.writeAnnotation(onset_seconds, duration_seconds, description)
+            result = self.bdf.writeAnnotation(onset_seconds, duration_seconds, description)
+            if result < 0:raise RuntimeError("BDF+ 事件写入失败")
 
     def close(self):
         """Close the BDF file."""
@@ -180,6 +190,7 @@ class BdfRecorder:
 
         self._is_recording = True
         self._written_samples = 0
+        self._event_number = 0
         self._start_timestamp_ms = int(time.time() * 1000)
         logger.info(
             f"BdfRecorder.start: _is_recording={self._is_recording}, _file_path={self._file_path}"
@@ -208,7 +219,30 @@ class BdfRecorder:
             bdf_path = self._file_path or ""
             self._file_path = None
             self._marker_path = None
+            self._write_events_csv(bdf_path, marker_path)
             return bdf_path, marker_path
+
+    @staticmethod
+    def _write_events_csv(bdf_path, marker_path):
+        """Readable, one-to-one event table beside this exact BDF (full payload retained)."""
+        if not marker_path:
+            return
+        target = Path(bdf_path).with_suffix('.events.csv')
+        with target.open('w', encoding='utf-8-sig', newline='') as stream:
+            writer = csv.DictWriter(stream, fieldnames=['event_number','annotation','onset_seconds','sample','event_type','event_id','trial_id','phase','label','timing_basis','recording_file','payload_json'])
+            writer.writeheader()
+            with open(marker_path, encoding='utf-8') as source:
+                for line in source:
+                    if not line.strip():
+                        continue
+                    row = json.loads(line)
+                    payload = row.get('payload') or {}
+                    writer.writerow(dict(event_number=row.get('event_number',''),annotation=row.get('annotation',''),onset_seconds=row.get('onset_seconds',''),sample=row.get('sample',''),
+                        event_type=payload.get('markerType') or payload.get('type') or row.get('kind',''),
+                        event_id=payload.get('markerId') or payload.get('id',''),trial_id=payload.get('trialId',payload.get('trial_id','')),
+                        phase=payload.get('phase',''),label=payload.get('text') or payload.get('label') or row.get('label',''),
+                        timing_basis=row.get('timing_basis',''),recording_file=Path(bdf_path).name,
+                        payload_json=json.dumps(payload,ensure_ascii=False)))
 
     def add_eeg(self, data: np.ndarray):
         """Write EEG data chunk directly. Shape: (n_channels, n_samples)"""
@@ -230,10 +264,21 @@ class BdfRecorder:
                 sample_aligned = bool(payload and payload.get('recordingSessionId') == getattr(self, 'session_id', None) and isinstance(payload.get('recordingSample'), int))
                 if sample_aligned:
                     onset_seconds = max(0, payload['recordingSample']) / self.sample_rate
-                if payload and payload.get('recordingSessionId'):
-                    self._writer.write_marker(onset_seconds, description, duration_seconds=0)
+                self._event_number += 1
+                annotation = description
+                if len(annotation.encode('utf-8')) > 40:
+                    info = payload or {}
+                    event_type = str(info.get('markerType') or info.get('type') or 'EVENT')
+                    label = str(info.get('text') or info.get('label') or info.get('phase') or '')
+                    # EDFLib stores at most 40 UTF-8 bytes per annotation. Keep an explicit
+                    # local event number and readable type/label, never a truncated JSON object.
+                    event_type = event_type.encode('utf-8')[:18].decode('utf-8',errors='ignore')
+                    annotation = ('E%06d|'%self._event_number) + event_type + ('|'+label if label else '')
+                    annotation = annotation.encode('utf-8')[:40].decode('utf-8',errors='ignore')
+                if payload and (payload.get('recordingSessionId') or (payload.get('meta') or {}).get('collectionSessionId')):
+                    self._writer.write_marker(onset_seconds, annotation, duration_seconds=0)
                 else:
-                    self._writer.write_marker(onset_seconds, description)
+                    self._writer.write_marker(onset_seconds, annotation)
                 # 立即追加到 JSONL 文件（精简字段，匹配 app.py CharEvent）
                 if self._marker_file is not None and payload is not None:
                     phase = payload.get("phase", "")
@@ -250,8 +295,10 @@ class BdfRecorder:
                             "idx": payload.get("index", 0),
                             "dur_ms": payload.get("durationMs"),
                         }
-                        if self.sample_clock_markers:
-                            marker_line.update(onset_seconds=onset_seconds, timing_basis="replay_sample_clock", wall_time_ms=marker_at_ms)
+                        marker_line.update(onset_seconds=onset_seconds, sample=round(onset_seconds*self.sample_rate),
+                            timing_basis="software_received_sample_clock" if sample_aligned else "replay_sample_clock" if self.sample_clock_markers else "software_wall_clock",
+                            wall_time_ms=marker_at_ms, payload=payload)
+                        marker_line.update(event_number=self._event_number,annotation=annotation)
                         self._marker_file.write(json.dumps(marker_line, ensure_ascii=False) + "\n")
                         self._marker_file.flush()
                     else:
@@ -260,6 +307,7 @@ class BdfRecorder:
                             "wall_time_ms": marker_at_ms, "sample": round(onset_seconds*self.sample_rate), "label": payload.get("markerLabel", description),
                             "timing_basis": "software_received_sample_clock" if sample_aligned else "replay_sample_clock" if self.sample_clock_markers else "software_wall_clock", "payload": payload,
                         }
+                        marker_line.update(event_number=self._event_number,annotation=annotation)
                         self._marker_file.write(json.dumps(marker_line, ensure_ascii=False) + "\n")
                         self._marker_file.flush()
 
@@ -274,6 +322,9 @@ class RecorderHandle:
     session_id: Optional[str] = None
     paradigm: Optional[str] = None
     training_name: Optional[str] = None
+    display_name: Optional[str] = None
+    subject_id: Optional[str] = None
+    task_name: Optional[str] = None
 
 
 class RecordingManager:
@@ -328,11 +379,11 @@ class RecordingManager:
         handle = self._training_recorders.get(session_id)
         return handle is not None and handle.recorder.is_recording()
 
-    def start_manual(self) -> Dict[str, object]:
+    def start_manual(self, recording_name=None, subject_id="P001", task_name="手动录制", folder=None) -> Dict[str, object]:
         with self._lock:
             if self.is_manual_recording():
                 raise RuntimeError("manual recording already active")
-            handle = self._create_handle(kind='manual')
+            handle = self._create_handle(kind='manual', display_name=recording_name, subject_id=subject_id, task_name=task_name, folder=folder)
             self._manual = handle
             return self._start_payload(handle)
 
@@ -349,6 +400,7 @@ class RecordingManager:
         session_id: str,
         paradigm: str,
         training_name: Optional[str] = None,
+        *, recording_name=None, folder=None, task_name=None,
     ) -> Dict[str, object]:
         with self._lock:
             if session_id in self._training_recorders:
@@ -357,7 +409,7 @@ class RecordingManager:
                 kind='training',
                 session_id=session_id,
                 paradigm=paradigm,
-                training_name=training_name,
+                training_name=training_name, display_name=recording_name, subject_id=training_name or "P001", task_name=task_name or paradigm, folder=folder,
             )
             self._stopped_training_artifacts.pop(session_id, None)
             self._training_recorders[session_id] = handle
@@ -409,10 +461,15 @@ class RecordingManager:
         session_id: Optional[str] = None,
         paradigm: Optional[str] = None,
         training_name: Optional[str] = None,
+        display_name=None, subject_id="P001", task_name=None, folder=None,
     ) -> RecorderHandle:
-        file_stem = kind if session_id is None else f"{kind}-{paradigm or 'unknown'}-{session_id}"
+        file_stem = recording_name(display_name, subject_id, task_name or paradigm or '手动录制')
+        storage = Path(folder).resolve() if folder else acquisition_folder(self.base_dir, file_stem)
+        if not storage.is_relative_to(Path(self.base_dir).resolve()):
+            raise ValueError('录制目录必须位于脑电保存目录内')
+        storage.mkdir(parents=True, exist_ok=True)
         recorder = BdfRecorder(
-            base_dir=self.base_dir,
+            base_dir=str(storage),
             file_stem=file_stem,
             channel_names=self.channel_names,
             sample_rate=self.sample_rate,
@@ -429,13 +486,14 @@ class RecordingManager:
             file_path=file_path,
             session_id=session_id,
             paradigm=paradigm,
-            training_name=training_name,
+            training_name=training_name, display_name=file_stem, subject_id=subject_id, task_name=task_name or paradigm or "手动录制",
         )
 
     def _start_payload(self, handle: RecorderHandle) -> Dict[str, object]:
         payload = {
             'recording': True,
             'recordingId': handle.recording_id,
+            'recordingName': handle.display_name, 'subjectId': handle.subject_id, 'taskName': handle.task_name,
             'kind': handle.kind,
             'filePath': handle.file_path,
             'fileName': os.path.basename(handle.file_path),
@@ -454,6 +512,7 @@ class RecordingManager:
         ended_at = int(time.time() * 1000)
         result: Dict[str, object] = {
             'recordingId': handle.recording_id,
+            'recordingName': handle.display_name, 'subjectId': handle.subject_id, 'taskName': handle.task_name,
             'kind': handle.kind,
             'sessionId': handle.session_id,
             'paradigm': handle.paradigm,
@@ -465,14 +524,17 @@ class RecordingManager:
             'endedAt': ended_at,
             'durationMs': ended_at - handle.started_at,
             'createdAt': ended_at,
+            'channelCount': len(handle.recorder.channel_names),
+            'samplingRate': handle.recorder.sample_rate,
+            'sampleCount': handle.recorder._written_samples,
         }
         result.update(getattr(self,'signal_metadata',{}))
+        result['eventsPath'] = str(Path(file_path).with_suffix('.events.csv'))
         if marker_path:
             result['markerPath'] = marker_path
             result['markerName'] = os.path.basename(marker_path)
         if getattr(self,'signal_metadata',None):
             import json
-            from pathlib import Path
             try:Path(file_path).with_suffix('.mapping.json').write_text(json.dumps(self.signal_metadata,ensure_ascii=False,indent=2),encoding='utf-8')
             except OSError as error:
                 logger.warning('Mapping sidecar could not be saved: %s',error);result['mappingWarning']=str(error)

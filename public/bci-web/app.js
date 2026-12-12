@@ -1,8 +1,19 @@
+import {modelChannelCoverage} from './model-channel-coverage.js';
+import {AffectCognitionCollection} from './affect-cognition-collection.js';
+import {IntentGallery} from './intent-gallery.js';
+import {ResearchCollection} from './research-collection.js';
+import {collectionLifecycleMixin} from './collection-lifecycle.js';
+import { RobotParadigms } from './robot-paradigms.js';
+import { taskIntegrationMixin } from './task-catalog.js';
+import {gazeKeyboardMixin} from './gaze-keyboard.js';
+import { boruienDefaults, applyBoruienPreset } from './boruien-settings.js';
+import { attentionMixin } from './attention-mixin.js';
 import { LIVE_WINDOW_SECONDS, LIVE_HISTORY_SECONDS, sweepWindow, sweepBounds, snapshotSweep } from './live-sweep.js';
+import {textKeyboardMixin} from './text-keyboard.js';
 import { decodeDisplayFrame } from './raw-display.js';
 import { suggestDisplayRange, appendTimedDisplayFrame, finiteMedian } from './display-layout.js';
 import { huirenDefaults } from './huiren-device.js';
-import { isHardwareProfile, acceptsHardwareFrame } from './live-source.js';
+import { isHardwareProfile, acceptsHardwareFrame, LIVE_SOURCE_MISMATCH_MESSAGE } from './live-source.js';
 import { huirenMixin } from './huiren-device.js';
 import { FmriWorkspace } from './fmri-workspace.js';
 import { ModelWorkspace } from './model-workspace.js';
@@ -66,8 +77,8 @@ function createSessionId(prefix) {
 }
 
 createApp({
-  components: { PageSelect, ModelWorkspace, FmriWorkspace },
-  mixins: [huirenMixin, deviceRecoveryMixin, ssvepCalibrationMixin, miWorkbenchMixin, replayDeviceMixin, workflowMixin, recordingSegmentsMixin],
+  components: { AffectCognitionCollection, IntentGallery, ResearchCollection, RobotParadigms, PageSelect, ModelWorkspace, FmriWorkspace },
+  mixins: [collectionLifecycleMixin, taskIntegrationMixin, gazeKeyboardMixin, textKeyboardMixin, attentionMixin, huirenMixin, deviceRecoveryMixin, ssvepCalibrationMixin, miWorkbenchMixin, replayDeviceMixin, workflowMixin, recordingSegmentsMixin],
   data() {
     const tauriGlobal = window.__TAURI__;
     const hasBridge =
@@ -83,13 +94,11 @@ createApp({
     return {
       ...createInitialState(),
       tabs: [
-        { key: 'xr', index: '01', label: 'XR' },
-        { key: 'eeg', index: '02', label: '脑电监测' },
-        { key: 'text', index: '03', label: '文字识别' },
-        { key: 'fmri', index: '04', label: 'EEG 转 fMRI' },
-        { key: 'paradigm', index: '05', label: '训练' },
-        { key: 'files', index: '06', label: '文件' },
-        { key: 'logs', index: '07', label: '日志' },
+        { key: 'eeg', index: '01', label: '脑电监测' },
+        { key: 'paradigm', index: '02', label: '脑机任务' },
+        { key: 'xr', index: '03', label: 'XR' },
+        { key: 'files', index: '04', label: '文件' },
+        { key: 'logs', index: '05', label: '日志' },
       ],
       tauriGlobal: tauriGlobal ? markRaw(tauriGlobal) : null,
       hasBridge,
@@ -99,8 +108,8 @@ createApp({
       devices: [],
       selectedDeviceId: '',
       doctorId: Number.isFinite(bootstrapDoctorId) ? bootstrapDoctorId : null,
-      backendDeviceUserId: 2,
-      backendBaseUrl: DEFAULT_BACKEND_BASE_URL,
+      backendDeviceUserId: null,
+      backendBaseUrl: authBootstrap?.backendBaseUrl || DEFAULT_BACKEND_BASE_URL,
       backendAuthToken: authBootstrap?.token || '',
       backendRefreshToken: authBootstrap?.refreshToken || '',
       checkingToken: false,
@@ -115,13 +124,8 @@ createApp({
       selectedEegProfileId: localStorage.getItem('bci.eeg.profile') || 'boruien_eeg32pro',
       deviceConfigBusy: false,
       deviceConfigMessage: '',
-      boruienSettings: {
-        samplingRate: 2000,
-        channelCount: 32,
-        channelLabels: BORUIEN_LABELS,
-        tcpPort: 5001,
-        udpPort: 8080,
-      },
+      boruienSettings: boruienDefaults(BORUIEN_LABELS),
+      boruienPreset: 'big',
       neuracleSettings: {
         host: localStorage.getItem('bci.pony.host') || '127.0.0.1',
         port: Number(localStorage.getItem('bci.pony.port')) || 8712,
@@ -131,6 +135,10 @@ createApp({
         triggerChannel: localStorage.getItem('bci.pony.trigger') !== 'false',
         streamFormat: localStorage.getItem('bci.pony.format') || 'auto',
         autoDetectChannels: localStorage.getItem('bci.pony.autoChannels') !== 'false',
+      },
+      neusenwSettings: {
+        host: localStorage.getItem('bci.neusenw.host') || '127.0.0.1',
+        port: Number(localStorage.getItem('bci.neusenw.port')) || 8712,
       },
       waveformRevision: 0,
       protocolUnlisten: null, protocolDisposed: false,
@@ -149,7 +157,7 @@ createApp({
       eegLastFrameAt: 0,
       eegFrameIntervals: [],
       eegDataMode: 'live',
-      eegDisplayFilter: 'raw', eegNotch: 0, exportStatus: '', exportBusy: false,
+      eegDisplayFilter: '0.5-40', eegNotch: 50, exportStatus: '', exportBusy: false,
       displayFilterMessage: '', liveDisplayFilterApplied: null, liveDisplayNotchApplied: null,
       liveWaveformBuffer: markRaw(createWaveformBuffer(4000)), liveSessionId: createSessionId('live'),
       rawMonitorSeen: false, liveElapsedSeconds: 0, markerBusy: false,
@@ -247,14 +255,20 @@ createApp({
     deviceConfigLocked() {
       return this.deviceConfigBusy || this.isRecording || ['connecting', 'connected', 'streaming'].includes(this.pyDeviceStatus);
     },
+    isNeusenW(){return this.selectedEegProfileId === 'neuracle_neusenw';},
+    isExternalNeuracle(){return this.isNeusenW||this.selectedEegProfileId==='neuracle_w3_parrot32';},
+    neusenwCoverage(){
+      return this.isNeusenW&&this.pyStreaming&&this.pyDataSource==='neuracle_neusenw'?
+        modelChannelCoverage(this.liveWaveformBuffer?.labels):[];
+    },
     impedanceRequired() {
-      return ['boruien_eeg32pro', 'neuracle_w3_parrot32', 'offline_replay', 'huiren_eegpro32'].includes(this.pyDeviceProfileId || this.selectedEegProfileId);
+      return ['boruien_eeg32pro', 'neuracle_w3_parrot32', 'neuracle_neusenw', 'offline_replay', 'huiren_eegpro32'].includes(this.pyDeviceProfileId || this.selectedEegProfileId);
     },
     impedancePassed() {
       if (this.diagnosticPreview) return false;
       if (!this.impedanceRequired) return true;
       if ((this.pyDeviceProfileId || this.selectedEegProfileId) === 'huiren_eegpro32') return !!this.impedanceSummary?.passed && !this.huirenBusy;
-      if ((this.pyDeviceProfileId || this.selectedEegProfileId) === 'neuracle_w3_parrot32') return this.externalContactVerified;
+      if (['neuracle_w3_parrot32','neuracle_neusenw'].includes(this.pyDeviceProfileId || this.selectedEegProfileId)) return this.externalContactVerified;
       return this.contactPolicyApplied && contactIsReady(this.impedanceSummary, this.impedanceUpdatedAt, this.contactNow, this.contactCollectionActive);
     },
     contactGateReady() { return true; },
@@ -278,7 +292,7 @@ createApp({
     },
     displayFilterSamplingRate() { return this.eegDataMode === 'offline' ? this.offlineSamplingRate : this.pySamplingRate; },
     canBypassContact() {
-      const ponyReady = this.selectedEegProfileId !== 'neuracle_w3_parrot32' || this.ponyModeExited;
+      const ponyReady = !this.isExternalNeuracle || this.ponyModeExited;
       return this.hasBridge && this.pyConnected && this.contactOverrideAcknowledged && ponyReady &&
         !this.contactCollectionActive && !this.impedanceBusy && !this.contactPolicyBusy && !this.contactOverrideBusy &&
         !this.pySdkPendingOperation && !this.pyContactReadFaulted;
@@ -288,7 +302,7 @@ createApp({
       if(this.isHuiren&&!this.impedanceChannels.length)return this.huirenMappedChannels.map(c=>({channel:c.position,hardwareChannel:c.channel,level:'unknown',required:true,value:null,unit:'kΩ'}));
       if (this.impedanceChannels.length) return this.impedanceChannels;
       const labels = this.isReplayDevice ? (this.replayContactChannels.length ? this.replayContactChannels : BORUIEN_LABELS.split(','))
-        : this.selectedEegProfileId === 'huiren_eegpro32' ? this.huirenSettings.channelLabels.split(',') : this.selectedEegProfileId === 'neuracle_w3_parrot32' ? this.neuracleSettings.channelLabels.split(',') : this.boruienSettings.channelLabels.split(',');
+        : this.selectedEegProfileId === 'huiren_eegpro32' ? this.huirenSettings.channelLabels.split(',') : this.selectedEegProfileId === 'neuracle_w3_parrot32' ? this.neuracleSettings.channelLabels.split(',') : this.isNeusenW ? (this.liveWaveformBuffer?.labels || []) : this.boruienSettings.channelLabels.split(',');
       return labels.map(channel => ({channel:channel.trim(), level:'unknown', required:true, value:null}));
     },
     contactMapNodes() { return contactMapNodes(this.contactDisplayChannels, this.selectedEegProfileId, true); },
@@ -319,7 +333,7 @@ createApp({
       if (this.diagnosticPreview) return '接触质量未确认 · 仅连接诊断';
       if (this.contactOverrideEnabled && !this.impedancePassed) return '未通过/未确认 · 已确认风险继续';
       if (this.isHuiren) return this.huirenBusy ? '正在检测' : this.impedanceSummary?.passed ? '已达标' : this.impedanceUpdatedAt?'未达标':'未检测';
-      if (this.selectedEegProfileId === 'neuracle_w3_parrot32') return this.externalContactVerified ? '已记录厂家检查' : '未检测';
+      if (this.isExternalNeuracle) return this.externalContactVerified ? '已记录厂家检查' : '未检测';
       if (!this.impedanceUpdatedAt) return '未检测';
       if (this.contactCollectionActive) return this.impedanceSummary.passed?'已通过':'未通过';
       if (!this.impedanceUpdatedAt) return '未检测';
@@ -418,7 +432,7 @@ createApp({
   watch: {
     pyCapabilities(value) { if (!value.vendorAlgorithms && this.ssvepEngine === 'sdk') this.ssvepEngine = 'project1_online_tdca'; },
     activeTab(value) {
-      if (value !== 'paradigm') { this.closeSsvepStimulus(); if (this.miWB.active && !this.miWB.paused) this.miPause('离开训练页面'); this.miStopOnline(); this.miPractice = false; }
+      if (value !== 'paradigm') { if(this.textTaskRunning)this.textTaskStop('离开任务页面'); if(this.attentionRunning)this.attentionStop(); this.closeSsvepStimulus(); if (this.miWB.active && !this.miWB.paused) this.miPause('离开任务页面'); this.miStopOnline(); this.miPractice = false; }
       nextTick(() => this.renderWave());
     },
   },
@@ -432,8 +446,16 @@ createApp({
     clearTimeout(this.deviceProfilesRetryTimer);
   },
   methods: {
+    changeBoruienPreset() {
+      this.boruienSettings = applyBoruienPreset(this.boruienSettings, this.boruienPreset);
+      this.deviceSelectionDirty = true;
+    },
+    resetBoruienSettings() {
+      this.boruienSettings = boruienDefaults(BORUIEN_LABELS); this.boruienPreset = 'big'; this.deviceSelectionDirty = true;
+    },
     deviceConfigPayload() {
       if (this.selectedEegProfileId === 'offline_replay') return { ...this.replaySettings };
+      if (this.isNeusenW) return { ...this.neusenwSettings };
       const source = this.selectedEegProfileId === 'neuracle_w3_parrot32'
         ? this.neuracleSettings
         : this.selectedEegProfileId === 'huiren_eegpro32' ? this.huirenSettings : this.boruienSettings;
@@ -476,7 +498,7 @@ createApp({
     onEegProfileChanged() {
       this.deviceSelectionDirty = true;
       localStorage.setItem('bci.eeg.profile', this.selectedEegProfileId);
-      this.eegDisplayFilter = 'raw'; this.eegNotch = 0;
+      this.eegDisplayFilter = '0.5-40'; this.eegNotch = 50;
       this.liveDisplayFilterApplied = null; this.liveDisplayNotchApplied = null;
       this.resetImpedanceState();
       this.deviceConfigMessage = '';
@@ -498,6 +520,10 @@ createApp({
         applyPyProtocolMessage(this, response);
         localStorage.setItem('bci.eeg.profile', this.selectedEegProfileId);
         if(this.selectedEegProfileId==='huiren_eegpro32')localStorage.setItem('bci.huiren.settings',JSON.stringify(this.huirenSettings));
+        if (this.isNeusenW) {
+          localStorage.setItem('bci.neusenw.host', config.host);
+          localStorage.setItem('bci.neusenw.port', String(config.port));
+        }
         if (this.selectedEegProfileId === 'neuracle_w3_parrot32') {
           localStorage.setItem('bci.pony.host', String(config.host));
           localStorage.setItem('bci.pony.port', String(config.port));
@@ -513,7 +539,7 @@ createApp({
         this.liveSessionId = createSessionId('live');
         this.liveElapsedSeconds = 0;
         this.rawMonitorSeen = false; this.eegLastSeq = null; this.eegLastFrameAt = 0;
-        this.eegDisplayFilter = 'raw'; this.eegNotch = 0;
+        this.eegDisplayFilter = '0.5-40'; this.eegNotch = 50;
         this.displayFilterMessage = '';
         this.resetImpedanceState();
         this.deviceConfigMessage = `${response.payload?.deviceName || this.selectedEegProfile?.model || this.selectedEegProfileId}`;
@@ -741,6 +767,8 @@ createApp({
         this.ssvepResultText = '请输入两个不同的 8–40 Hz 频率，窗口 0.5–5 s';
         return;
       }
+      try{await this.beginCollection('ssvep',{frequencies:freqs,calibrationTarget:this.ssvepCalibrationLabel,typingCandidate:this.typingSelected});}catch(e){this.ssvepResultText=e.message;return;}
+      const standaloneWindow=!this.ssvepStimulusOpen;
       const stimulusGeneration = this.ssvepContinuousGeneration;
       this.ssvepBusy = true; if (!keepResult) this.ssvepPrediction = null;
       try {
@@ -778,7 +806,7 @@ createApp({
           if(this.ssvepPrediction.evaluationTarget){const s=this.ssvepEvaluationStats;s.total++;if(this.ssvepPrediction.evaluationCorrect)s.correct++;if(this.ssvepPrediction.accepted)s.decided++;}
         }
         return result;
-      } finally { this.ssvepTrialActive=false; if (stimulusGeneration !== this.ssvepContinuousGeneration) this.ssvepPrediction = null; this.ssvepBusy = false; }
+      } finally { if(this.ssvepTrialActive){await this.collectionEvent('SSVEP_STIM_OFFSET',{frequencies:freqs,target:this.ssvepCalibrationLabel,prediction:this.ssvepPrediction,timingError:this.ssvepTimingError}).catch(()=>{});}this.ssvepTrialActive=false; if (stimulusGeneration !== this.ssvepContinuousGeneration) this.ssvepPrediction = null; this.ssvepBusy = false;if(standaloneWindow)await this.finishCollection('ssvep','completed',{prediction:this.ssvepPrediction}).catch(e=>{this.ssvepResultText=e.message;}); }
     },
     async startDiagnosticPreview() {
       if (!this.canStartDiagnosticPreview) return false;
@@ -802,13 +830,13 @@ createApp({
       this.renderWave?.();
       this.streamBusy = true; this.workflowError = '';
       try {
+        await this.updateDisplayFiltering();
         const response = await this.requestProtocol('py', '/bci/stream/start', { requireHardware: !this.isReplayDevice, ...(diagnostic ? {diagnosticPreview:true} : {}) }, text => { this.streamResultText = text; });
         if (!response || response.kind === 'error' || !this.pyStreaming) {
           this.workflowError = this.streamResultText;
           this.eegStage = this.pyConnected ? 'acquisition' : 'device'; this.impedanceOpen = false;
           return false;
         }
-        if(this.isHuiren)await this.updateDisplayFiltering();
         this.eegStage = 'acquisition'; return true;
       } finally { this.streamBusy = false; }
     },
@@ -911,7 +939,7 @@ createApp({
         const response = await this.tauriGlobal.core.invoke('protocol_request', {
           message: this.createEnvelope('py', '/bci/device/contact-override', {
             enabled: true, requireHardware:true,
-            vendorModeExited: this.selectedEegProfileId !== 'neuracle_w3_parrot32' || this.ponyModeExited,
+            vendorModeExited: !this.isExternalNeuracle || this.ponyModeExited,
           }),
         });
         if (response.kind === 'error') throw new Error(response.payload?.message || '风险确认失败');
@@ -1062,10 +1090,12 @@ createApp({
     },
     async startRecording() {
       if (!this.canStartRecording) return;
+      let naming;try{naming=await this.requestRecordingName('manual');if(!naming)return;}catch(e){this.streamResultText=this.formatError(e);return;}
+      if(!this.canStartRecording)return;
       const version = beginRecordingCommand(this, 'start');
       this.recordingMarkerCount = 0; this.exportStatus = '';
       try {
-        const result = await withDeadline(() => this.tauriGlobal.core.invoke('start_recording'));
+        const result = await withDeadline(() => this.tauriGlobal.core.invoke('start_recording',naming));
         if (confirmRecordingCommand(this, version, result)) this.streamResultText = '录制中';
         this.addLog('start_recording', JSON.stringify(result));
       } catch (error) {
@@ -1156,7 +1186,7 @@ createApp({
         this.addLog(path, JSON.stringify(response, null, 2));
         if (path === '/web/mi/training/start' && response.kind !== 'error') this.legacyMiActive = true;
         if (path === '/web/mi/training/stop' && response.kind !== 'error') this.legacyMiActive = false;
-        if (path === '/web/ssvep/classify') this.ssvepPrediction = response.kind === 'error' ? null : response.payload;
+        if (path === '/web/ssvep/classify') { this.ssvepPrediction = response.kind === 'error' ? null : response.payload; if (this.paradigmPage === 'typing' && this.typingPendingAt && this.ssvepPrediction && Date.now()-this.typingPendingAt < 60000) { this.typingSnapshot = {...this.ssvepPrediction}; this.typingSnapshotAt = Date.now(); } }
         return response;
       } catch (error) {
         const text = this.formatError(error);
@@ -1335,7 +1365,7 @@ createApp({
       this.liveWaveformBuffer=markRaw(createWaveformBuffer(4000));
       if (this.eegDataMode !== 'offline') this.waveformBuffer=this.liveWaveformBuffer;
       this.waveformMeta='数据来源不匹配，等待设备真实数据';
-      this.workflowError='未显示来源不匹配的数据，请确认使用真实设备模式启动';
+      this.workflowError=LIVE_SOURCE_MISMATCH_MESSAGE;
       this.renderWave?.();
     },
     async exportSignalDiagnostic() {
@@ -1356,6 +1386,7 @@ createApp({
     acceptLiveFrame(payload, raw) {
       if (!payload?.data?.length) return;
       if (!acceptsHardwareFrame(this.selectedEegProfileId,payload)) { this.rejectLiveSource(); return; }
+      if (this.workflowError === LIVE_SOURCE_MISMATCH_MESSAGE) this.workflowError = '';
       this.pyDataSource=payload.dataSource || this.pyDataSource;
       const seq = Number(payload.seq);
       if (Number.isFinite(seq) && this.eegLastSeq === seq) return;
@@ -1395,6 +1426,7 @@ createApp({
       this.waveformMeta=this.isReplayDevice?'回放':'实时';
       if(this.initialRangePending && this.liveWaveformBuffer.totalSamples>=rate){this.initialRangePending=false;this.autoWaveformRange();}
 
+      if (typeof this.attentionOnFrame === 'function') this.attentionOnFrame();
       if (!this.waveRenderPending) {
         this.waveRenderPending = true;
         requestAnimationFrame(() => {
@@ -1478,6 +1510,7 @@ createApp({
       await this.saveEegFiles([{name:'markers.csv',contents:markerCsv(this.visibleMarkers)}]);
     },
     async exportEegSamples() {
+      if(this.eegDataMode!=='offline')return this.exportRecordingBundle();
       const offline=this.eegDataMode==='offline';
       const channels=offline ? this.offlineChannels : this.waveformBuffer.channels;
       const labels=offline ? this.offlineLabels : this.waveformBuffer.labels;

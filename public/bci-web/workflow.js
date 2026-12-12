@@ -1,7 +1,7 @@
 export const workflowMixin = {
   data() {
     return { eegStage: 'device', workflowBusy: false, workflowError: '',
-      streamBusy: false, connectBusy: false, paradigmPage: 'choose', miPage: 'calibration',
+      streamBusy: false, connectBusy: false, paradigmPage: 'choose', robotParadigmKind:'fingers', miPage: 'calibration',
       workflowClock: null, workflowPoll: null, workflowPollBusy: false, legacyMiActive: false, legacyMiBusy:false, legacyCue:'', legacyCueRemaining:0, legacyCueTimer:null, legacyMarkerEvents:[], ssvepPrediction: null };
   },
   computed: {
@@ -41,12 +41,19 @@ export const workflowMixin = {
       this.onEegProfileChanged();
     },
     async openParadigm(page) {
-      if (this.miBusy || this.ssvepBusy) return;
+      const requestedMi = page === 'mi'; if(requestedMi)page='humanoid';
+      if (this.miBusy || this.ssvepBusy || this.textTaskBusy || this.taskBusy) return;
       if (this.paradigmPage !== page) {
-        if (this.miWB.active && !this.miWB.paused) await this.miPause('切换训练页面');
-        this.miStopOnline(); this.miPractice = false;
+        if(this.taskRunning) await this.taskStopCollection('切换任务');
+        if (this.miWB.active && !this.miWB.paused) await this.miPause('切换任务页面');
+        this.miStopOnline(); this.miPractice = false; if(this.attentionRunning)this.attentionStop(); if(this.textTaskRunning)await this.textTaskStop('切换任务');
       }
+      if(this.taskModes && this.paradigmPage!==page){this.taskModes[this.paradigmPage]=this.taskMode;this.taskMode=this.taskModes[page]||'collection';}
       this.paradigmPage = page;
+      if(requestedMi){this.taskMode='collection';if(this.$nextTick)await this.$nextTick();this.$refs?.robotCollector?.selectKind('mi');}
+      if(this.$nextTick) this.$nextTick(()=>{
+        if(typeof document!=='undefined') document.querySelector(page==='choose'?'.task-list-heading':'.task-toolbar')?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+      });
     },
     prepareEeg() { this.selectTab('eeg'); },
     async haltAcquisition() {

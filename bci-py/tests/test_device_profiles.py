@@ -4,10 +4,10 @@ from bci_py.device_profiles import normalize_profile_config, public_profiles
 
 
 class DeviceProfileTests(unittest.TestCase):
-    def test_three_physical_profiles_and_virtual_replay_are_exposed(self):
+    def test_four_physical_profiles_and_virtual_replay_are_exposed(self):
         self.assertEqual(
             [profile['id'] for profile in public_profiles()],
-            ['offline_replay', 'boruien_eeg32pro', 'neuracle_w3_parrot32', 'huiren_eegpro32'],
+            ['offline_replay', 'boruien_eeg32pro', 'neuracle_w3_parrot32', 'neuracle_neusenw', 'huiren_eegpro32'],
         )
 
     def test_neuracle_labels_must_match_eeg_channel_count(self):

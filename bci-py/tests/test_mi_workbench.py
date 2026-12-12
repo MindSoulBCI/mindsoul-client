@@ -10,7 +10,7 @@ from bci_py.mi_workbench import MIWorkbench, LABELS, features, train_dataset
 
 class Recorder:
     def __init__(self): self.events = []; self.started = []; self.stopped = []
-    def start_training(self, ident, paradigm, name):
+    def start_training(self, ident, paradigm, name, **kwargs):
         self.started.append(ident); return {'filePath': 'test.bdf'}
     def stop_training(self, ident):
         self.stopped.append(ident); return {'filePath': '', 'sessionId': ident}
@@ -124,16 +124,18 @@ class WorkbenchTests(unittest.TestCase):
                     ident=f'auto-{block}-{label}-{j}'
                     np.savez_compressed(self.w.folder/(ident+'.npz'),eeg=eeg(cls,seed=block*100+cls*10+j))
                     s['trials'].append(dict(id=ident,file=ident+'.npz',block=block,label=label,accepted=True,quality={'valid':True}))
-        self.w.train()
+        self.w.train(usage_mode="meter",name="被试甲 · 个体模型")
         deadline=time.monotonic()+10
         while self.w.status()['job']['state']=='running' and time.monotonic()<deadline:
             time.sleep(.02)
         state=self.w.status()
         self.assertEqual(state['job']['state'],'done',state['job'])
+        self.assertEqual(state['job']['model_input_usage']['usageMode'], 'meter')
         self.assertEqual(state['model']['labels'],['left','right','rest'])
         self.assertEqual(self.w.model['weights'].shape,(3,6))
         self.assertEqual(np.shape(state['model']['report']['confusion']),(3,3))
-        entries=self.w.models();self.assertEqual(entries[0]['subject'],'test')
+        entries=self.w.models();self.assertEqual(entries[0]['subject'],'test');self.assertEqual(entries[0]['name'],'被试甲 · 个体模型')
+        self.w.rename_model(entries[0]['id'],'被试甲 · 第二次命名');self.assertEqual(self.w.models()[0]['name'],'被试甲 · 第二次命名')
         self.w.model=None
         self.w.select_model(entries[0]['id'])
         self.assertIsNotNone(self.w.model)

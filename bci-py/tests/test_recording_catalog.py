@@ -56,7 +56,7 @@ class RecordingCatalogTests(unittest.TestCase):
         self.assertEqual(len(restored), 2)
         self.assertEqual(sum(s['simulated'] for s in restored), 1)
 
-    def test_open_recording_and_training_are_not_exportable(self):
+    def test_active_writers_are_not_exportable_and_closed_named_tasks_are_listed(self):
         self.segment(10)
         active = self.manager.start_manual()
         self.manager.write_eeg(np.zeros((3,10)))
@@ -65,7 +65,7 @@ class RecordingCatalogTests(unittest.TestCase):
         self.assertEqual(len(self.catalog.list(paths)), 1)
         self.manager.stop_manual()
         self.manager.stop_training('trial')
-        self.assertEqual(len(self.catalog.list()), 2)
+        self.assertEqual(len(self.catalog.list()), 3)
 
     def test_recover_legacy_finalized_bdf_without_metadata(self):
         artifact = self.segment(10)

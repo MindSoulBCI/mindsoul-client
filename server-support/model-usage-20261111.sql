@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS brain_model_usage(user_id BIGINT NOT NULL,request_id VARCHAR(128) NOT NULL,request_fingerprint VARCHAR(512) NOT NULL,task_type VARCHAR(32) NOT NULL,brain_tokens BIGINT NOT NULL,receipt_json TEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,PRIMARY KEY(user_id,request_id));

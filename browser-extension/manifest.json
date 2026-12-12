@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "Mindsoul Device Bridge",
+  "version": "1.1.0",
+  "description": "Connect mindsoul.cn tasks to the local Mindsoul EEG client.",
+  "host_permissions": [
+    "http://127.0.0.1:18765/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://mindsoul.cn/*",
+        "http://localhost:3012/*",
+        "http://127.0.0.1:3012/*"
+      ],
+      "js": [
+        "main.js",
+        "platform-usage.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://mindsoul.cn/*",
+        "http://localhost:3012/*",
+        "http://127.0.0.1:3012/*"
+      ],
+      "js": [
+        "relay.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

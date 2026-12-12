@@ -10,6 +10,7 @@ describe('bci-web auth bootstrap', () => {
 
     expect(auth).toEqual({
       token: 'jwt',
+      backendBaseUrl: '',
       refreshToken: '',
       userId: '7',
       username: 'doctor',

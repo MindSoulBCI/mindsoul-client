@@ -3,7 +3,6 @@
 
 import struct
 import zlib
-from pathlib import Path
 
 def create_simple_ico():
     width, height = 32, 32
@@ -63,7 +62,7 @@ def create_simple_ico():
 
 # Write the ICO file
 ico_data = create_simple_ico()
-with open(Path(__file__).with_name('icon.ico'), 'wb') as f:
+with open('/Users/sunxiaolong/projects/bci-desktop/src-tauri/icons/icon.ico', 'wb') as f:
     f.write(ico_data)
 
 print(f"Created icon.ico ({len(ico_data)} bytes)")

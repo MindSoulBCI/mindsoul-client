@@ -1,3 +1,4 @@
+from bci_py.boruien_protocol import BoruienDataGap
 from bci_py.huiren_protocol import HRCX_ID,HuirenDataGap
 from bci_py.huiren_adapter import serial_ports
 import logging
@@ -14,7 +15,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from bci_py.bdf_recorder import RecordingManager
+from bci_py.model_usage import input_usage
 from bci_py.recording_catalog import RecordingCatalog
+from bci_py.collection_archive import CollectionArchive
 from bci_py.device_profiles import create_adapter, normalize_profile_config, public_profiles
 from bci_py.handlers import build_classification_payload
 from bci_py.logging_config import truncate_payload
@@ -25,6 +28,7 @@ from bci_py.neuracle_stream import NeuracleProtocolError
 from bci_py.mi_workbench import MIWorkbench
 from bci_py.contact_quality import normalize_boruien, required_labels
 from bci_py.preview_filter import PreviewFilter
+from bci_py.acquisition_monitor import AcquisitionMonitor
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +95,7 @@ class RealSidecarService:
         self._stream_stop = threading.Event()
         self._local_ssvep = LocalSSVEP()
         self._preview_filter = PreviewFilter()
+        self._acquisition_monitor = AcquisitionMonitor()
         self._seq = 0
         self._source_samples = 0
         self._log_seq = 0
@@ -101,16 +106,19 @@ class RealSidecarService:
         self._physical_recording_base = self._recording_manager.base_dir
         self._local_ssvep.base = Path(self._physical_recording_base) / 'ssvep-calibration'
         self._recording_catalog = RecordingCatalog(self._physical_recording_base)
+        self._collection_archive = CollectionArchive(self._recording_manager)
         if self._device_profile_id == 'offline_replay':
             self._recording_manager.base_dir = str(Path(self._physical_recording_base) / 'virtual-replay-tests')
         self._replay_upload = None
         self._sync_recording_profile()
         self._mi_workbench = MIWorkbench(self._recording_manager.base_dir, self._recording_manager)
+        from .intent_gallery import IntentGallery
+        self._intent_gallery = IntentGallery(self)
 
     def _adapter_signal_profile(self) -> Tuple[List[str], int, int]:
         labels = list(getattr(self.adapter, 'channel_labels', []))
         if not labels:
-            count = int(getattr(self.adapter, 'channel_count', 32))
+            count = int(getattr(self.adapter, 'channel_count', 32)) or 32
             labels = [f'CH{index + 1:02d}' for index in range(count)]
         rate = int(getattr(self.adapter, 'sampling_rate', 2000))
         chunk_samples = int(getattr(self.adapter, 'chunk_samples', max(1, rate // 2)))
@@ -120,6 +128,9 @@ class RealSidecarService:
         labels, rate, chunk_samples = self._adapter_signal_profile()
         self._recording_manager.configure_signal(labels, rate, chunk_samples)
         self._recording_manager.signal_metadata=({'channelMapping':self.adapter.mapping_snapshot()} if self._contact_profile()==HRCX_ID else {})
+        if getattr(self.adapter,'status_snapshot',lambda:{})().get('boruien'):
+            self._recording_manager.signal_metadata={'boruienProtocol':dict(self._device_config), 'adcConversion':'configured referenceVolts / gain / (2^23 - 1) * 1e6', 'hardwareMarkerTiming':'software_receive_time; sync and EEG clocks not aligned'}
+        self._recording_manager.signal_metadata['dataSource'] = self._data_source()
 
     def _on_log(self, level: str, message: str, **extra: Any) -> None:
         """接收日志并放入消息队列备份."""
@@ -138,15 +149,84 @@ class RealSidecarService:
         log_func(message)
 
     def handle_request(self, request: Dict[str, Any]) -> Tuple[Dict[str, Any], List[Dict[str, Any]], bool]:
+        response, events, shutdown = self._handle_request(request)
+        try:
+            if response.get('kind') == 'response':
+                out = response.get('payload') or {}
+                path = str(request.get('path', ''))
+                p = request.get('payload') or {}
+                if p.get('usageMode') == 'test' and out.get('job', {}).get('state') != 'done':
+                    return response, events, shutdown
+                labels, rate, _ = self._adapter_signal_profile()
+                usage = None
+                if path == '/bci/mi/workbench/predict' and out.get('modelId'):
+                    meta = self._mi_workbench.model_meta
+                    usage = input_usage(request['id'], p.get('usageTask') if p.get('usageTask') in ('EXOSKELETON','HUMANOID') else 'MI', len(meta['channels']), rate,
+                        round(float(out['windowSeconds'])*rate), self._data_source())
+                elif path in ('/xr/ssvep/classify', '/bci/classification/run') and out.get('channels'):
+                    usage = input_usage(request['id'], 'SSVEP', len(out['channels']), out['samplingRate'],
+                        round(out['windowTime']*out['samplingRate']), self._data_source())
+                elif request.get('_computedInputUsage'):
+                    usage = request['_computedInputUsage']
+                if usage:
+                    usage['usageMode'] = p.get('usageMode', 'test')
+                    out['model_input_usage'] = usage
+                if path.startswith('/bci/mi/workbench/') and out.get('job', {}).get('state') == 'done':
+                    if out['job'].get('model_input_usage'): out['model_input_usage'] = out['job']['model_input_usage']
+        except Exception as error:
+            # Bookkeeping cannot replace a successful algorithm response with an error.
+            p = request.get('payload') or {}
+            response['payload']['model_input_usage'] = dict(requestId=request.get('id'),
+                taskType=p.get('usageTask') or p.get('taskType') or ('SSVEP' if 'ssvep' in str(request.get('path')) else 'MI'),
+                usageMode=p.get('usageMode', 'test'))
+            response['payload']['model_usage_warning'] = str(error)
+        return response, events, shutdown
+
+    def _handle_request(self, request: Dict[str, Any]) -> Tuple[Dict[str, Any], List[Dict[str, Any]], bool]:
         path = request.get('path')
         if self._diagnostic_preview and (path in (
-                '/bci/recording/start', '/bci/recording/training/start', '/bci/mi/model/train',
-                '/bci/classification/run', '/xr/ssvep/classify') or
+                '/bci/recording/start', '/bci/collection/start', '/bci/recording/training/start', '/bci/mi/model/train',
+                '/bci/classification/run', '/bci/model/predict', '/bci/attention/predict', '/xr/ssvep/classify') or
                 (str(path).startswith('/bci/mi/workbench/') and str(path).rsplit('/', 1)[-1] in
                  ('start', 'supplement', 'resume', 'next', 'phase', 'train', 'predict'))):
             return error_for(request, 'DIAGNOSTIC_PREVIEW_ONLY', '当前仅验证实时连接，接触质量尚未确认；请停止诊断并完成接触检测后再录制或训练'), [], False
         if str(path).startswith('/bci/mi/workbench/'):
             return self._handle_mi_workbench(request), [], False
+        if str(path).startswith('/bci/intent/'):
+            try:
+                self._require_contact_ready()
+                return response_for(request, self._intent_gallery.handle(path.rsplit('/', 1)[-1], request.get('payload') or {}, request['id'])), [], False
+            except Exception as e:
+                return error_for(request, 'INTENT_FAILED', str(e)), [], False
+        if path in ('/bci/attention/predict','/bci/attention/window'):
+            try:
+                from bci_py.attention_inference import predict_window, raw_window
+                self._require_contact_ready()
+                result=raw_window(self,request.get('payload') or {}) if path.endswith('/window') else predict_window(self,request)
+                return response_for(request, result), [], False
+            except Exception as e:
+                return error_for(request, 'ATTENTION_PREDICTION_FAILED', str(e)), [], False
+        if path == '/bci/model/image32/sample':
+            try:
+                from bci_py.image32 import sample
+                result = sample()
+                if (request.get('payload') or {}).get('usageMode') == 'meter':
+                    shape = result.get('input_shape')
+                    if not isinstance(shape, list) or len(shape) not in (2, 3) or shape[-2:] != [32, 250] or any(type(n) is not int or n <= 0 for n in shape):
+                        raise ValueError('服务样例缺少有效 input_shape，无法确认 Token 用量')
+                    usage = input_usage(request['id'], 'EEG_IMAGE', 32, 250, 250 * (shape[0] if len(shape) == 3 else 1), 'official_sample')
+                    usage['sourceType'] = 'official_sample'
+                    result['model_input_usage'] = usage
+                return response_for(request, result), [], False
+            except Exception as error:
+                return error_for(request, 'MODEL_PREDICTION_FAILED', str(error)), [], False
+        if path == '/bci/model/predict':
+            try:
+                from bci_py.remote_models import predict_window
+                self._require_contact_ready()
+                return response_for(request, predict_window(self, request)), [], False
+            except Exception as e:
+                return error_for(request, 'MODEL_PREDICTION_FAILED', str(e)), [], False
         if path == '/sys/ping':
             return response_for(request, {'pong': True}), [], False
         if str(path).startswith('/bci/replay/'):
@@ -170,11 +250,22 @@ class RealSidecarService:
             return self._handle_connect(request), [], False
         if path == '/bci/device/disconnect':
             return self._handle_disconnect(request), self._device_events('/bci/device/disconnected'), False
+        if path == '/bci/device/acquisition-health':
+            return response_for(request,self._acquisition_monitor.status(self.adapter.status_snapshot(),include_history=(request.get("payload") or {}).get("includeHistory") is True)),[],False
         if path == '/bci/device/signal-diagnostic':
             try:
                 return response_for(request, self._signal_diagnostic()), [], False
             except Exception as error:
                 return error_for(request, 'SIGNAL_DIAGNOSTIC_FAILED', str(error)), [], False
+        if path == '/bci/ssvep/calibration/rename':
+            try:
+                p=request.get('payload') or {}
+                return response_for(request,self._local_ssvep.rename_calibration(p.get('sessionId'),p.get('name'))),[],False
+            except Exception as error:return error_for(request,'SSVEP_RENAME_FAILED',str(error)),[],False
+        if path == '/bci/model/status':
+            from .remote_models import model_status
+            payload=request.get('payload') or {}
+            return response_for(request,model_status(payload.get('taskType'),payload.get('imageVariant'))),[],False
         if path == '/bci/device/status':
             return response_for(request, self._status_payload()), [], False
         if path == '/bci/device/contact-policy':
@@ -188,7 +279,7 @@ class RealSidecarService:
         if path in ('/bci/ssvep/calibration/restore', '/bci/ssvep/calibration/reset', '/bci/ssvep/calibration/undo', '/bci/ssvep/calibration/exclude'):
             try:
                 p = request.get('payload') or {}
-                result = self._local_ssvep.restore(p.get('sessionId'), {**p, 'undoLast':path.endswith('/undo')}, self._data_source()) if not path.endswith('/reset') else self._local_ssvep.reset_model()
+                result = self._local_ssvep.restore(p.get('sessionId'), {**p, 'undoLast':path.endswith('/undo')}, self._data_source()) if not path.endswith('/reset') else self._local_ssvep.reset_model(p.get('name'))
                 return response_for(request, result or {'reset': True}), [], False
             except Exception as error:
                 return error_for(request, 'SSVEP_CALIBRATION_FAILED', str(error)), [], False
@@ -200,7 +291,7 @@ class RealSidecarService:
         if path == '/bci/ssvep/calibration/state':
             with self._local_ssvep.condition:
                 e=self._local_ssvep
-                state=dict(hasModel=e.model is not None,counts=dict(zip(('A','B'),e.model._class_counts)) if e.model else {'A':0,'B':0},sessionId=e.archive.name if e.archive else None)
+                state=dict(name=e.session_name,hasModel=e.model is not None,counts=dict(zip(('A','B'),e.model._class_counts)) if e.model else {'A':0,'B':0},sessionId=e.archive.name if e.archive else None)
             return response_for(request,state), [], False
         if path == '/bci/ssvep/calibration/export':
             try:
@@ -221,15 +312,47 @@ class RealSidecarService:
         # DEPRECATED: /bci/classification/run 已废弃，请使用 /xr/ssvep/classify 触发 SSVEP 分类
         if path == '/bci/classification/run':
             return self._handle_classification_run(request), [], False
+        if path.startswith('/bci/collection/'):
+            try:
+                action = path.rsplit('/', 1)[-1]
+                p = request.get('payload', {})
+                if action == 'start':
+                    self._ensure_collection()
+                    if not self._broadcast_eeg:
+                        raise ValueError('请先连接设备并开始脑电采集')
+                    out = self._collection_archive.start(p)
+                    out['metadata']['contactQualityAudit'] = self._write_contact_audit_marker('task_collection_start')
+                elif action == 'finish':
+                    out = self._collection_archive.finish(p)
+                    self._stop_collection_if_idle()
+                elif action == 'list':
+                    out = {'sessions': self._collection_archive.listing()}
+                elif action == 'export':
+                    out = self._collection_archive.export(p.get('sessionId'))
+                else:
+                    raise ValueError('未知采集会话操作')
+                return response_for(request, out), [], False
+            except Exception as exc:
+                return error_for(request, 'COLLECTION_ERROR', str(exc)), [], False
         if path == '/xr/marker/report':
             payload = request.get('payload', {})
+            if self._collection_archive.active:
+                payload['meta'] = {**(payload.get('meta') or {}), 'collectionSessionId': self._collection_archive.active['id']}
             marker_at = payload.get('markerAt')
             # 所有 marker 都打标（BDF annotation 有 40 字节限制，
             # 完整 marker 信息同时写入 marker.json）
             if marker_at and isinstance(marker_at, (int, float)):
-                description = build_marker_annotation(payload)
+                if self._collection_archive.active:
+                    meta = payload.get('meta') or {}
+                    label = meta.get('class_id') or meta.get('stimulus_id') or meta.get('label') or ''
+                    text = f"{payload.get('markerType','event')}:{meta.get('event_code','')}:{label}"
+                    description = text.encode('utf-8')[:38].decode('utf-8', errors='ignore')
+                else:
+                    description = build_marker_annotation(payload)
                 self._recording_manager.write_marker(int(marker_at), description, payload)
-            return response_for(request, {'recordingWritten': bool(self._recording_manager.status().get('recording'))}), [], False
+            written = bool(self._recording_manager.status().get('recording')) and isinstance(marker_at, (int, float)) and marker_at > 0
+            self._collection_archive.record(payload, written)
+            return response_for(request, {'recordingWritten': written}), [], False
         if path == '/xr/ssvep/classify':
             return self._handle_xr_ssvep_classify(request), [], False
         if path in ('/bci/recording/list', '/bci/recording/export'):
@@ -247,7 +370,8 @@ class RealSidecarService:
                 self._ensure_collection()
                 manager = self._recording_manager
                 already_recording = manager.is_manual_recording()
-                payload = manager._start_payload(manager._manual) if already_recording else manager.start_manual()
+                params=request.get('payload') or {}
+                payload = manager._start_payload(manager._manual) if already_recording else manager.start_manual(recording_name=params.get('recordingName'),subject_id=params.get('subjectId') or 'P001',task_name=params.get('taskName') or '手动录制')
                 if self._device_profile_id == 'offline_replay' and not already_recording:
                     self._recording_manager.write_marker(int(time.time()*1000), 'REPLAY_TEST', {'markerType':'REPLAY_TEST', 'source':self._data_source(), 'replay':self.adapter.status_snapshot()['replay']})
                 if not already_recording:
@@ -314,10 +438,18 @@ class RealSidecarService:
                 return error_for(request, 'INVALID_MI_TRAIN_REQUEST', 'dataPath and savePath are required'), [], False
             try:
                 Path(save_path).parent.mkdir(parents=True, exist_ok=True)
+                import pyedflib
+                with pyedflib.EdfReader(str(data_path)) as reader:
+                    rates = reader.getSampleFrequencies()
+                    counts = reader.getNSamples()
+                    if len(set(rates)) != 1 or len(set(counts)) != 1:
+                        raise ValueError('训练输入具有混合采样率，无法可靠计量')
+                    train_usage = input_usage(request['id'], 'MI', reader.signals_in_file, rates[0], counts[0], self._data_source())
                 self.adapter.train_model(data_path, save_path)
                 return response_for(request, {
                     'dataPath': data_path,
                     'savePath': save_path,
+                    'model_input_usage': train_usage,
                 }), [], False
             except Exception as e:
                 logger.error(f"Failed to train MI model: {e}")
@@ -350,6 +482,9 @@ class RealSidecarService:
     def _data_source(self):
         if self._device_profile_id == 'offline_replay':
             return self.adapter.status_snapshot()['dataSource']
+        if self._device_profile_id=='boruien_eeg32pro' and getattr(self.adapter,'status_snapshot',lambda:{})().get('boruien'):
+            c=self._device_config
+            return 'boruien108:' + ':'.join(str(c.get(k,'')) for k in ('eegByteOrder','sequenceByteOrder','adcEncoding','adcReferenceVolts','adcGain'))
         return 'simulator' if os.environ.get('BCI_SDK_MODE', '').lower() == 'simulator' else ('neuracle_nsm2_transferred_eeg' if self._device_profile_id == 'neuracle_w3_parrot32' else self._device_profile_id)
 
     def _handle_replay_upload(self, action, p):
@@ -428,6 +563,8 @@ class RealSidecarService:
         w = self._mi_workbench
         try:
             if action in ('start', 'supplement'):
+                if self._collection_archive.active:
+                    raise ValueError('请先结束当前采集任务并保存')
                 self._require_contact_ready()
                 if not self._broadcast_eeg or self._stream_stop.is_set():
                     raise ValueError('请先启动实时 EEG 采集')
@@ -456,10 +593,16 @@ class RealSidecarService:
             elif action == 'resume': out = w.resume()
             elif action == 'stop': out = w.stop()
             elif action == 'review': out = w.review(p.get('trialId'), p.get('accepted'), p.get('reason'))
-            elif action == 'train': out = w.train()
+            elif action == 'train': out = w.train(usage_mode=p.get('usageMode', 'test'), name=p.get('name'))
             elif action == 'models': out = {'models': [m for m in w.models() if m['source'] == self._data_source() and m['samplingRate'] == w.rate and all(ch in w.labels for ch in m['channels'])]}
+            elif action == 'clear-model':
+                if w.active or w.job['state']=='running':raise ValueError('请先结束当前任务')
+                with w.lock:w.model=w.model_meta=None;w.job={'state':'idle'}
+                out=w.status()
+            elif action == 'rename-model': out = w.rename_model(p.get('modelId'),p.get('name'))
             elif action == 'select-model': out = w.select_model(p.get('modelId'))
             elif action == 'load-model': out = w.load_model(p.get('modelPath'))
+            elif action == 'v26-prepare': out = w.prepare_v26(self._data_source(), usage_mode=p.get('usageMode', 'test'),engine=p.get('engine','v26'))
             elif action == 'predict':
                 source = self._data_source()
                 if w.model_meta and w.model_meta.get('source') != source:
@@ -692,7 +835,7 @@ class RealSidecarService:
     def _contact_quality_audit(self) -> Dict[str, Any]:
         summary = dict((self._contact_snapshot or {}).get('summary') or {})
         passed = bool(summary.get('passed')) or (
-            self._contact_profile() == 'neuracle_w3_parrot32' and self._external_contact_verified
+            self._contact_profile() in ('neuracle_w3_parrot32', 'neuracle_neusenw') and self._external_contact_verified
         )
         return {
             'mode': 'operator_override' if self._contact_override.get('enabled') else ('passed' if passed else 'not_passed' if self._contact_snapshot else 'not_measured'),
@@ -728,11 +871,14 @@ class RealSidecarService:
             labels, rate = list(w.labels), w.rate
         rows = []
         for label, values in zip(labels, x):
-            rows.append(dict(channel=label, sampleCount=len(values), min=float(values.min()), max=float(values.max()),
-                peakToPeak=float(np.ptp(values)), mean=float(values.mean()), std=float(values.std()),
-                firstSamples=values[:16].tolist(), lastSamples=values[-16:].tolist()))
+            finite=values[np.isfinite(values)]
+            clean=lambda n:float(n) if np.isfinite(n) else None
+            rows.append(dict(channel=label,sampleCount=len(values),invalidSamples=int(len(values)-len(finite)),
+                min=clean(finite.min()) if len(finite) else None,max=clean(finite.max()) if len(finite) else None,
+                peakToPeak=clean(np.ptp(finite)) if len(finite)==len(values) else None,mean=clean(finite.mean()) if len(finite) else None,std=clean(finite.std()) if len(finite)==len(values) else None,
+                firstSamples=[clean(v) for v in values[:16]],lastSamples=[clean(v) for v in values[-16:]]))
         return dict(capturedAt=int(time.time()*1000), dataSource=self._data_source(), samplingRate=rate,
-            windowSeconds=x.shape[1]/rate, representation='SDK decoded values; claimed microvolts, not ADC packet bytes',
+            windowSeconds=x.shape[1]/rate, representation=('Boruien 108-byte ADC converted with selected parameters' if getattr(self.adapter,'status_snapshot',lambda:{})().get('boruien') else 'SDK decoded values; claimed microvolts, not ADC packet bytes'),
             processing='before all MindSoul display filters, averaging, centering or drawing',
             channels=rows, contactSnapshot=self._contact_snapshot, contactAudit=self._contact_quality_audit(),
             displayFilter=self._preview_filter.status(rate))
@@ -750,8 +896,8 @@ class RealSidecarService:
                 return error_for(request, 'DEVICE_NOT_CONNECTED', '请先连接设备再确认跳过接触质量检查')
             if snapshot.get('sdkPendingOperation') or snapshot.get('contactReadFaulted') or snapshot.get('disconnectFailed'):
                 return error_for(request, 'SDK_NOT_READY', '厂家接口仍在处理或已超时；为避免并发访问设备，请先断开并重新连接，再直接选择跳过检测')
-            if self._contact_profile() == 'neuracle_w3_parrot32' and payload.get('vendorModeExited') is not True:
-                return error_for(request, 'VENDOR_MODE_CONFIRMATION_REQUIRED', '博睿康必须先退出 Pony 阻抗模式，正常 EEG 才会恢复输出')
+            if self._contact_profile() in ('neuracle_w3_parrot32', 'neuracle_neusenw') and payload.get('vendorModeExited') is not True:
+                return error_for(request, 'VENDOR_MODE_CONFIRMATION_REQUIRED', '博睿康必须先退出厂家软件阻抗模式，正常 EEG 才会恢复输出')
             self._contact_override = {
                 'enabled': True,
                 'confirmedAt': int(time.time() * 1000),
@@ -777,7 +923,7 @@ class RealSidecarService:
         try:
             payload = request.get('payload') or {}
             profile = self._contact_profile()
-            if profile == 'neuracle_w3_parrot32':
+            if profile in ('neuracle_w3_parrot32', 'neuracle_neusenw'):
                 self._contact_generation += 1
                 verified = payload.get('externalVerified') is True
                 # Older clients used one checkbox for both facts.
@@ -836,6 +982,8 @@ class RealSidecarService:
             labels, sampling_rate, _ = self._adapter_signal_profile()
             snap = normalize_boruien(self.adapter.get_impedance(), labels,
                                      self._contact_policy['requiredChannels'], self._contact_policy['earReference'],sampling_rate=sampling_rate)
+            if snapshot.get('boruien'):
+                snap.update(source='boruien_raw_peak_to_peak', metric='peak_to_peak_uv')
             if generation != self._contact_generation:
                 return error_for(request, 'IMPEDANCE_CANCELLED', '设备或检测设置已改变，忽略旧检测结果')
             if self._device_profile_id == 'offline_replay':
@@ -1018,7 +1166,7 @@ class RealSidecarService:
         self._local_ssvep.clear()
         if not self._should_collect():
             self._stream_stop.set()
-        if self._contact_profile()==HRCX_ID and self._should_collect():
+        if self._should_collect() and hasattr(self.adapter, 'pause_preview'):
             self.adapter.pause_preview()
         else:self.adapter.stop_stream()
         if self._device_profile_id == 'offline_replay':
@@ -1101,6 +1249,7 @@ class RealSidecarService:
             self._on_log("info", f"DEBUG: adapter status={status_info}")
         except Exception as e:
             self._on_log("warn", f"DEBUG: 获取状态失败: {e}")
+        self._acquisition_monitor.reset()
         chunk_count = 0
         none_count = 0
         consecutive_errors = 0
@@ -1125,6 +1274,9 @@ class RealSidecarService:
                 none_count = 0
                 consecutive_errors = 0
                 labels, rate, _ = self._adapter_signal_profile()
+                if self._device_profile_id==HRCX_ID:
+                    serial=self.adapter.status_snapshot().get('huiren',{}).get('diagnostics',{})
+                    self._acquisition_monitor.push(data,labels,rate,serial)
                 self._local_ssvep.push(data, labels, rate)
                 self._mi_workbench.push(data, labels, rate)
                 self._recording_manager.write_eeg(data)
@@ -1157,10 +1309,11 @@ class RealSidecarService:
                     self._on_log("info", f"推流成功：读取到第 1 个数据块, seq={self._seq}, data.shape={data.shape if hasattr(data, 'shape') else 'N/A'}")
                 if chunk_count % 10 == 0:
                     self._on_log("debug", f"已读取 {chunk_count} 个数据块, seq={self._seq}")
-            except HuirenDataGap as gap:
-                if self._device_profile_id!=HRCX_ID:raise
+            except (HuirenDataGap, BoruienDataGap) as gap:
+                if self._device_profile_id not in (HRCX_ID,'boruien_eeg32pro'):raise
                 # Preview clock includes absent positions; neither records nor models cross them.
                 interrupted=bool(self._recording_manager.status().get('recording') or self._mi_workbench.active)
+                self._acquisition_monitor.gap(gap.missing)
                 self._source_samples+=gap.missing
                 self._local_ssvep.interrupt(gap.missing)
                 self._preview_filter.reset()
@@ -1175,11 +1328,11 @@ class RealSidecarService:
                 else:
                     self._mi_workbench.data_gap(gap.missing)
                     self._finish_replay_recordings('数据中断：已保存中断前录制；实时监看继续')
-                self._messages.put(envelope(f'huiren-gap-{self._source_samples}',None,'announce','/bci/eeg/gap',
+                self._messages.put(envelope(f'signal-gap-{self._source_samples}',None,'announce','/bci/eeg/gap',
                     dict(missingSamples=gap.missing,sourceEndSample=self._source_samples,samplingRate=self.adapter.sampling_rate,
                          reason='数据缺口，监看继续',recordingInterrupted=interrupted,recordingStatus=self._recording_manager.status(),
                          miTaskContinues=self._mi_workbench.active,miStatus=self._mi_workbench.status() if self._mi_workbench.active else None)))
-                self._on_log('warning',f'慧仁创欣短暂丢帧 {gap.missing} 点，保留连接；MI 分段录制，当前试次重做')
+                self._on_log('warning',f'脑电数据不连续，缺失 {gap.missing} 点；MI 分段录制，当前试次重做：{gap}')
                 continue
             except EOFError:
                 self._finish_replay_recordings('离线回放已结束，训练录制已保存')
@@ -1193,6 +1346,16 @@ class RealSidecarService:
             except Exception as error:
                 # A commanded stop wakes blocked readers; it is not a device fault.
                 if self._stream_stop.is_set():
+                    break
+                if self._device_profile_id == 'neuracle_neusenw':
+                    self._broadcast_eeg = False
+                    self._mi_workbench.clear_signal('Collect 已断开')
+                    self._local_ssvep.clear()
+                    self.adapter.disconnect()
+                    with self._lock:
+                        self._status = 'error'
+                        self._error = str(error)
+                    self._on_log('error', 'Collect 断流，已结束本次连续采集：' + str(error))
                     break
                 if self._device_profile_id == 'offline_replay':
                     self._broadcast_eeg = False
@@ -1293,15 +1456,16 @@ class RealSidecarService:
             rate = int(marker.get('samplingRate') or 1)
             chunk_samples = int(marker.get('chunkSamples') or 0)
             offset_samples = int(marker.get('offsetSamples') or 0)
-            marker_at = now_ms - int((chunk_samples - offset_samples) * 1000 / rate)
+            marker_at = int(marker.get('markerAt') or (now_ms - int((chunk_samples - offset_samples) * 1000 / rate)))
             value = int(marker.get('value') or 0)
             payload = {
                 'markerType': 'HARDWARE_TRIGGER',
                 'markerLabel': f'TRG:{value}',
                 'markerAt': marker_at,
                 'trigger': value,
-                'timingBasis': 'received_sample_clock',
-                'source': 'neuracle_trigger_channel',
+                'timingBasis': marker.get('timingBasis','received_sample_clock'),
+                'source': marker.get('source','neuracle_trigger_channel'),
+                'meta': marker.get('meta',{}),
             }
             self._recording_manager.write_marker(marker_at, f'TRG:{value}', payload)
             self._messages.put(envelope(
@@ -1373,6 +1537,9 @@ class RealSidecarService:
                 self.adapter.start_classify()
                 if self.adapter.is_classify_finished():
                     result = self.adapter.get_classify_result()
+                    if result is not None:
+                        labels, rate, _ = self._adapter_signal_profile()
+                        request['_computedInputUsage'] = input_usage(request['id'], 'SSVEP', len(labels), rate, round(window_time*rate), self._data_source())
                     self._on_log("info", f"分类完成, result={result}")
                     return result
                 return None
@@ -1398,6 +1565,9 @@ class RealSidecarService:
             self.adapter.start_classify()
             if self.adapter.is_classify_finished():
                 result = self.adapter.get_classify_result()
+                if result is not None:
+                    labels, rate, _ = self._adapter_signal_profile()
+                    request['_computedInputUsage'] = input_usage(request['id'], 'MI', len(labels), rate, round(window_time*rate), self._data_source())
                 self._on_log("info", f"MI 分类完成, result={result}")
                 return result
             return None
@@ -1412,6 +1582,7 @@ class RealSidecarService:
         status = self._effective_status(snapshot)
         return {
             'huiren': snapshot.get('huiren'),
+            'boruien': snapshot.get('boruien'),
             'channelMapping':snapshot.get('channelMapping'),
             'status': status,
             'connected': status in {'connected', 'streaming'},

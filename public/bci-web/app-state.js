@@ -16,6 +16,7 @@ export const DEVICE_PROFILE_CHOICES = [
   { id:'huiren_eegpro32', vendor:'慧仁创欣', model:'EEGPro 32 · USB' },
   { id:'offline_replay', vendor:'流程测试', model:'离线回放虚拟设备' },
   { id:'boruien_eeg32pro', vendor:'博瑞恩', model:'WEEGO32-D' },
+  { id:'neuracle_neusenw', vendor:'博睿康（Neuracle）', model:'NeuSen W · Collect' },
   { id:'neuracle_w3_parrot32', vendor:'博睿康（Neuracle）', model:'NSM2 / Pony' },
 ];
 
@@ -32,12 +33,15 @@ export function synchronizeDeviceConfiguration(state, payload) {
   if (id === 'offline_replay' && state.replaySettings) {
     state.replaySettings = { ...state.replaySettings, ...normalized };
     state.impedanceOpen = true;
+  } else if (id === 'neuracle_neusenw' && state.neusenwSettings) {
+    state.neusenwSettings = { ...state.neusenwSettings, ...normalized };
   } else if (id === 'neuracle_w3_parrot32' && state.neuracleSettings) {
     state.neuracleSettings = { ...state.neuracleSettings, ...normalized };
   } else if (id === 'huiren_eegpro32' && state.huirenSettings) {
     state.huirenSettings = { ...state.huirenSettings, ...normalized };
   } else if (id === 'boruien_eeg32pro' && state.boruienSettings) {
     state.boruienSettings = { ...state.boruienSettings, ...normalized };
+    state.boruienPreset = state.boruienSettings.protocolMode === 'sdk_compat' ? 'sdk_compat' : state.boruienSettings.eegByteOrder === 'little' ? 'little' : 'big';
   }
   state.deviceConfigHydrated = true;
   state.deviceConfigMessage = '当前设备已同步：' + (payload.deviceName || DEVICE_PROFILE_CHOICES.find(p => p.id === id).model);
@@ -67,6 +71,7 @@ export function createInitialState() {
     pyDeviceProfileId: '',
     pyDeviceName: '',
     pyCapabilities: {},
+    boruienStatus: null,
   };
 }
 
@@ -141,6 +146,7 @@ export function applyPyProtocolMessage(state, message) {
     state.liveDisplayFilterApplied = payload.displayFilter.band;
     state.liveDisplayNotchApplied = Number(payload.displayFilter.notch) || 0;
   }
+  if ('boruien' in payload) state.boruienStatus = payload.boruien;
   if ('huiren' in payload) state.huirenStatus = payload.huiren;
   if ('sdkPendingOperation' in payload) state.pySdkPendingOperation = payload.sdkPendingOperation === true;
   if ('contactReadFaulted' in payload) state.pyContactReadFaulted = payload.contactReadFaulted === true;

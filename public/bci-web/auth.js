@@ -7,6 +7,7 @@ export function extractAuthBootstrap(rawUrl = window.location.href) {
 
   return {
     token,
+    backendBaseUrl: url.searchParams.get('backendBaseUrl') || '',
     refreshToken: url.searchParams.get('authRefreshToken') || '',
     userId: url.searchParams.get('authUserId') || '',
     username: url.searchParams.get('authUsername') || '',

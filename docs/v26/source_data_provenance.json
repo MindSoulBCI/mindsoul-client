@@ -1,0 +1,27 @@
+{
+  "dataset": "EEG Motor Movement/Imagery Dataset",
+  "version": "1.0.0",
+  "official_data_url": "https://physionet.org/content/eegmmidb/1.0.0/",
+  "download_base": "https://physionet-open.s3.amazonaws.com/eegmmidb/1.0.0/",
+  "official_sha256_manifest": "https://physionet-open.s3.amazonaws.com/eegmmidb/1.0.0/SHA256SUMS.txt",
+  "all_102_test_files_sha256_verified": true,
+  "included_subjects": [
+    "S029",
+    "S045"
+  ],
+  "included_files": {
+    "S029/S029R12.edf": "9d01ce9be2230b87a47050e0fcdbbfde4ff10144b9466fd286b618e59a81473a",
+    "S029/S029R08.edf": "a77d299e99458745c7010d023698208f6b0d56cd5f2a74628688d08a600df781",
+    "S029/S029R10.edf": "86340bf35f707ee4194c4440a5bbdc1938b885f2ae0bb425cd3f37a82d352133",
+    "S029/S029R04.edf": "4674f7e44919af804dfd99a38004f6b9ae62b21eacd61ca389df55aa18a00f01",
+    "S029/S029R06.edf": "0ca802caa9950b5277730fad8b5e8afb0363b0df99dfebe2a7c8a0229e6d2760",
+    "S029/S029R14.edf": "de0767217b8a403b9670e09ae75d301bfca1e31c4c08cef8678091a038ed9fc2",
+    "S045/S045R12.edf": "171f3487729fbbea555c923c74b8ce1e0f408aab10205cc95d2f498ba3220b2b",
+    "S045/S045R10.edf": "309184404b1ef8d649d7e8c6177b48a75fb4eaa655eb49d96a797f92b79d3b67",
+    "S045/S045R14.edf": "b7cb236b51fc8acf948277e703c2bfb04fe5515e3036a7a1d1c8df5a5333a837",
+    "S045/S045R04.edf": "655d2602c087d8f9efa32722bb32aceed76cab3c72570516df12e41458a25482",
+    "S045/S045R08.edf": "8e3ac9f836029bfdca587290743f5b7a190f2470f55fcdccbecf9eb7bb3aa40a",
+    "S045/S045R06.edf": "0a2348d5e52f55836b1154606d89d530f0fc914885cc334ec430c304f7a0627a"
+  },
+  "citation": "Schalk G, McFarland DJ, Hinterberger T, Birbaumer N, Wolpaw JR. BCI2000: A General-Purpose Brain-Computer Interface (BCI) System. IEEE Trans Biomed Eng. 2004;51(6):1034-1043. doi:10.1109/TBME.2004.827072"
+}

@@ -7,6 +7,8 @@ mod backend;
 mod bdf_recorder;
 mod comm;
 mod logging;
+mod model_usage;
+mod browser_bridge;
 mod python_sidecar;
 mod commands {
     pub mod auth;
@@ -57,16 +59,6 @@ fn format_duration(ms: u64) -> String {
         format!("{:}.{:03}s", ms / 1000, ms % 1000)
     } else {
         format!("{}ms", ms)
-    }
-}
-
-#[tauri::command]
-async fn open_devtools<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
-    if let Some(window) = app.get_webview_window("main") {
-        window.open_devtools();
-        Ok(())
-    } else {
-        Err("Window not found".to_string())
     }
 }
 
@@ -156,15 +148,17 @@ fn main() {
         .manage(SessionState::default())
         .manage(XRContextState::default())
         .manage(MiPrepareState::default())
+        .manage(model_usage::ModelUsageState::default())
         .manage(PythonSidecarState::default())
         .manage(AppConfigState::default())
         .manage(BackendSessionState::default())
         .setup(|app| {
+            browser_bridge::start(app.handle().clone());
             // Desktop actions live in the native menu; website pages stay untouched.
             let bci_item = menu::MenuItem::with_id(app, "open_bci", "Mindsoul", true, None::<&str>)?;
             let refresh_item = menu::MenuItem::with_id(app, "refresh_website", "刷新网页", true, None::<&str>)?;
-            let devtools_item = menu::MenuItem::with_id(app, "open_devtools", "开发工具", true, None::<&str>)?;
-            let menu_builder = menu::Menu::with_items(app, &[&bci_item, &refresh_item, &devtools_item])?;
+
+            let menu_builder = menu::Menu::with_items(app, &[&bci_item, &refresh_item])?;
             app.set_menu(menu_builder)?;
 
             let app_handle = app.handle().clone();
@@ -191,9 +185,6 @@ fn main() {
                     }
                     "refresh_website" => {
                         if let Some(window) = window { let _ = window.eval("window.location.reload();"); }
-                    }
-                    "open_devtools" => {
-                        if let Some(window) = window { window.open_devtools(); }
                     }
                     _ => {}
                 }
@@ -256,10 +247,12 @@ fn main() {
             commands::eeg_export::export_recording_bundle,
             commands::eeg_export::open_eeg_export_folder,
             log_render_time,
-            open_devtools,
             open_bci_web_window,
             open_mindsoul_window,
+            commands::webview::open_platform_task,
             open_mindsoul_in_main_window,
+            commands::webview::get_client_launch_config,
+            commands::webview::desktop_web_session,
             logout_from_mindsoul,
             run_python_sidecar_once,
             start_python_sidecar_stream,
@@ -273,6 +266,11 @@ fn main() {
             ensure_auth_token,
             get_current_user,
             protocol_request,
+            model_usage::retry_model_usage,
+            model_usage::report_model_usage,
+            model_usage::prepare_model_usage,
+            model_usage::set_task_usage_mode,
+            model_usage::predict_text_sample,
             scan_devices,
             connect_device,
             disconnect_device,

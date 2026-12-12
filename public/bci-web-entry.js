@@ -19,8 +19,13 @@
       button.disabled = true;
       try {
         const url = new URL(window.__bciWebEntryPath || 'bci-web/index.html', 'https://bci.local/');
-        const token = window.localStorage.getItem('authToken');
-        const refresh = window.localStorage.getItem('refreshToken');
+        const snapshot = await window.__TAURI__.core.invoke('desktop_web_session');
+        if (!snapshot.token) throw new Error('请先登录客户端');
+        const token = snapshot.token;
+        url.searchParams.set('backendBaseUrl', snapshot.backendBaseUrl);
+        url.searchParams.set('authUserId', String(snapshot.userId));
+        url.searchParams.set('authUsername', window.localStorage.getItem('username') || '');
+        const refresh = snapshot.refreshToken;
         if (token) url.searchParams.set('authToken', token);
         if (refresh) url.searchParams.set('authRefreshToken', refresh);
         await window.__TAURI__.core.invoke('open_bci_web_window', {path:url.pathname.slice(1)+url.search+url.hash});
@@ -36,5 +41,5 @@
   new MutationObserver(() => {
     if (document.getElementById('bci-web-entry') || queued) return;
     queued = true; setTimeout(() => { queued = false; install(); }, 0);
-  }).observe(document.documentElement, {childList:true,subtree:true});
+  }).observe(document, {childList:true,subtree:true});
 })();

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "device_id": "eegpro32_mi",
+  "channel_count": 32,
+  "channels": [
+    {"hardware": "CH01", "electrode": "Fz",  "enabled": true},
+    {"hardware": "CH02", "electrode": "FC3", "enabled": true},
+    {"hardware": "CH03", "electrode": "FC1", "enabled": true},
+    {"hardware": "CH04", "electrode": "FCz", "enabled": true},
+    {"hardware": "CH05", "electrode": "FC2", "enabled": true},
+    {"hardware": "CH06", "electrode": "FC4", "enabled": true},
+    {"hardware": "CH07", "electrode": "C5",  "enabled": true},
+    {"hardware": "CH08", "electrode": "C3",  "enabled": true},
+    {"hardware": "CH09", "electrode": "C1",  "enabled": true},
+    {"hardware": "CH10", "electrode": "Cz",  "enabled": true},
+    {"hardware": "CH11", "electrode": "C2",  "enabled": true},
+    {"hardware": "CH12", "electrode": "C4",  "enabled": true},
+    {"hardware": "CH13", "electrode": "C6",  "enabled": true},
+    {"hardware": "CH14", "electrode": "CP3", "enabled": true},
+    {"hardware": "CH15", "electrode": "CP1", "enabled": true},
+    {"hardware": "CH16", "electrode": "CPz", "enabled": true},
+    {"hardware": "CH17", "electrode": "CP2", "enabled": true},
+    {"hardware": "CH18", "electrode": "CP4", "enabled": true},
+    {"hardware": "CH19", "electrode": "P1",  "enabled": true},
+    {"hardware": "CH20", "electrode": "Pz",  "enabled": true},
+    {"hardware": "CH21", "electrode": "P2",  "enabled": true},
+    {"hardware": "CH22", "electrode": "POz", "enabled": true},
+    {"hardware": "CH23", "electrode": "CH23", "enabled": true},
+    {"hardware": "CH24", "electrode": "CH24", "enabled": true},
+    {"hardware": "CH25", "electrode": "CH25", "enabled": true},
+    {"hardware": "CH26", "electrode": "CH26", "enabled": true},
+    {"hardware": "CH27", "electrode": "CH27", "enabled": true},
+    {"hardware": "CH28", "electrode": "CH28", "enabled": true},
+    {"hardware": "CH29", "electrode": "CH29", "enabled": true},
+    {"hardware": "CH30", "electrode": "CH30", "enabled": true},
+    {"hardware": "CH31", "electrode": "CH31", "enabled": true},
+    {"hardware": "CH32", "electrode": "CH32", "enabled": true}
+  ],
+  "mi": {
+    "model_channel_order": [
+      "Fz", "FC3", "FC1", "FCz", "FC2", "FC4",
+      "C5", "C3", "C1", "Cz", "C2", "C4", "C6",
+      "CP3", "CP1", "CPz", "CP2", "CP4",
+      "P1", "Pz", "P2", "POz"
+    ],
+    "minimum_channels": 22
+  }
+}

@@ -9,11 +9,29 @@ SDK_DIR = PROJECT_DIR / 'bci_py'
 
 sdk_binaries = [(str(pyd_file), '.') for pyd_file in SDK_DIR.glob('*.pyd')]
 datas = collect_data_files('mne', includes=['*.pyi', '**/*.pyi'])
+datas.extend(collect_data_files('bci_py.attention_v1'))
 datas.extend(collect_data_files('bci_py.project1_ssvep', include_py_files=True, includes=['third_party/**/*']))
 
+datas.extend(collect_data_files('bci_py.mi_v26'))
+datas.extend(collect_data_files('bci_py.mi_nine'))
+datas.extend(collect_data_files('bci_py.mi_atcnet', include_py_files=True))
+
 hidden_imports = [
+    'bci_py.mi_v26.predictor',
+    'bci_py.mi_v26.v26_models',
+    'bci_py.mi_v26.fusion',
+    'bci_py.mi_v26_runtime',
+    'bci_py.mi_nine_runtime',
+    'bci_py.mi_atcnet_runtime',
+    'bci_py.mi_atcnet.mi.client_api',
+    'einops',
+    'einops.layers.torch',
     'bci_py',
     'bci_py.service',
+    'bci_py.collection_archive',
+    'bci_py.model_usage',
+    'bci_py.remote_models',
+    'bci_py.intent_gallery',
     'bci_py.contact_quality',
     'bci_py.preview_filter',
     'bci_py.mi_workbench',
@@ -21,6 +39,8 @@ hidden_imports = [
     'bci_py.project1_ssvep.classifier',
     'bci_py.project1_ssvep.preprocessing',
     'bci_py.device_adapter',
+    'bci_py.boruien_protocol',
+    'bci_py.boruien_adapter',
     'bci_py.device_profiles',
     'bci_py.replay_adapter',
     'bci_py.neuracle_adapter',
@@ -44,7 +64,7 @@ def keep_runtime_module(module_name):
     return not any(part in module_name for part in excluded_parts)
 
 
-for pkg in ['numpy', 'scipy', 'pyedflib', 'mne', 'sklearn', 'matplotlib', 'serial']:
+for pkg in ['numpy', 'scipy', 'pyedflib', 'mne', 'sklearn', 'matplotlib', 'serial', 'pyriemann', 'joblib']:
     hidden_imports.extend(collect_submodules(pkg, filter=keep_runtime_module))
 
 a = Analysis(

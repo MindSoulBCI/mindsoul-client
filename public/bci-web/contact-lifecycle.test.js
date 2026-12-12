@@ -97,8 +97,8 @@ it('explicit risk confirmation opens the gate without changing the failed result
   expect(startStream).toHaveBeenCalledWith(false);
 });
 
-it('Pony bypass still requires confirmation that impedance mode was exited', () => {
-  const base={hasBridge:true,pyConnected:true,contactOverrideAcknowledged:true,selectedEegProfileId:'neuracle_w3_parrot32',
+it.each(['neuracle_w3_parrot32','neuracle_neusenw'])('%s bypass requires confirmation that impedance mode was exited', (profile) => {
+  const base={hasBridge:true,pyConnected:true,contactOverrideAcknowledged:true,selectedEegProfileId:profile,isExternalNeuracle:true,
     contactCollectionActive:false,impedanceBusy:false,contactPolicyBusy:false,contactOverrideBusy:false,
     pySdkPendingOperation:false,pyContactReadFaulted:false};
   expect(options.computed.canBypassContact.call({...base,ponyModeExited:false})).toBe(false);
@@ -114,7 +114,7 @@ it('hardware start clears historical curves and requires device data without a f
   const {createWaveformBuffer}=await import('./waveform.js');
   const s={hasBridge:true,pyConnected:true,isReplayDevice:false,impedanceRequired:true,contactGateReady:true,
     liveWaveformBuffer:createWaveformBuffer(),waveformBuffer:{channels:[[999]]},eegDataMode:'live',
-    stopImpedanceMonitor:vi.fn(),renderWave:vi.fn(),startImpedanceMonitor:vi.fn(),
+    stopImpedanceMonitor:vi.fn(),renderWave:vi.fn(),startImpedanceMonitor:vi.fn(),updateDisplayFiltering:vi.fn(),
     requestProtocol:vi.fn(async()=>{s.pyStreaming=true;return {kind:'response'};})};
   expect(await options.methods.startStream.call(s,false)).toBe(true);
   expect(s.requestProtocol).toHaveBeenCalledWith('py','/bci/stream/start',{requireHardware:true},expect.any(Function));

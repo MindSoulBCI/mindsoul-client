@@ -853,6 +853,10 @@ pub async fn handle_core_protocol_request<R: Runtime>(
 
 fn canonical_protocol_path(path: &str) -> &str {
     match path {
+        "/web/eeg-to-text/start" | "/web/eeg_to_text/start" => "/xr/eeg-to-text/start",
+        "/web/eeg-to-text/stop" | "/web/eeg_to_text/stop" => "/xr/eeg-to-text/stop",
+        "/web/eeg-to-image/start" | "/web/eeg_to_image/start" => "/xr/eeg-to-image/start",
+        "/web/eeg-to-image/stop" | "/web/eeg_to_image/stop" => "/xr/eeg-to-image/stop",
         "/web/mi/training/start" => "/xr/mi/training/start",
         "/web/mi/training/stop" => "/xr/mi/training/stop",
         "/web/mi/prepare" => "/xr/mi/prepare",
@@ -2966,6 +2970,7 @@ fn ensure_python_response(response: &WireMessage, fallback: &str) -> Result<(), 
 pub async fn start_recording<R: Runtime>(
     app: AppHandle<R>,
     python_state: State<'_, PythonSidecarState>,
+    recording_name: Option<String>, subject_id: Option<String>, task_name: Option<String>,
 ) -> Result<Value, String> {
     let request = WireMessage {
         id: format!("recording-start-{}", now_ts()),
@@ -2975,7 +2980,7 @@ pub async fn start_recording<R: Runtime>(
         kind: "request".to_string(),
         path: "/bci/recording/start".to_string(),
         ts: now_ts(),
-        payload: serde_json::json!({}),
+        payload: serde_json::json!({"recordingName":recording_name,"subjectId":subject_id,"taskName":task_name}),
     };
     let response = protocol_request_to_python(app, python_state, &request).await?;
     ensure_python_response(&response, "recording start failed")?;
@@ -3246,7 +3251,10 @@ pub async fn stop_eeg_to_text_recording<R: Runtime>(
         post_sec = ?params.post_sec,
         "eeg_to_text_predict_request"
     );
-    let predict_result = BackendApi::eeg_to_text_predict(
+    crate::model_usage::preflight(&app).await?;
+    let usage_account=app.state::<BackendSessionState>().current_user_id().await.ok_or("请先登录")?;
+    let usage_mode=crate::model_usage::mode(&app,"EEG_TEXT").await;
+    let mut predict_result = BackendApi::eeg_to_text_predict(
         app_config_state,
         backend_session_state,
         None,
@@ -3263,6 +3271,21 @@ pub async fn stop_eeg_to_text_recording<R: Runtime>(
     )
     .await
     .map_err(|error| eeg_to_text_stage_error("调用预测接口", error))?;
+    if predict_result.get("ok").and_then(Value::as_bool) != Some(false) {
+        if app.state::<BackendSessionState>().current_user_id().await != Some(usage_account) {
+            return Err("账户已切换，请重新运行任务".into());
+        }
+        if predict_result.get("usage_record_id").is_some() && !predict_result["usage_record_id"].is_null() {
+            let b=&predict_result["brain_token_billing"];
+            if b["billingEnabled"] != true || !(b["applied"]==true || b["idempotent"]==true || b["mode"]=="no_billable_usage") {
+                return Err("Token 结算未确认".into());
+            }
+        } else {
+            let receipt = crate::model_usage::settle_recording(&app, &format!("eeg_text-{}", params.session_id), "EEG_TEXT", &artifact, &usage_mode).await?;
+        predict_result["brain_token_usage"] = receipt["brain_token_usage"].clone();
+        predict_result["brain_token_billing"] = receipt["brain_token_billing"].clone();
+        }
+    }
     tracing::info!(
         session_id = %params.session_id,
         predict_result = %predict_result,
@@ -3334,7 +3357,10 @@ pub async fn stop_eeg_to_image_recording<R: Runtime>(
         manual_offset_seconds = params.manual_offset_seconds,
         "eeg_to_image_create_task_request"
     );
-    let predict_result = BackendApi::eeg_to_image_create_task(
+    crate::model_usage::preflight(&app).await?;
+    let usage_account=app.state::<BackendSessionState>().current_user_id().await.ok_or("请先登录")?;
+    let usage_mode=crate::model_usage::mode(&app,"EEG_IMAGE").await;
+    let mut predict_result = BackendApi::eeg_to_image_create_task(
         app_config_state,
         backend_session_state,
         None,
@@ -3347,6 +3373,21 @@ pub async fn stop_eeg_to_image_recording<R: Runtime>(
     )
     .await
     .map_err(|error| eeg_to_image_stage_error("调用图像任务接口", error))?;
+    if predict_result.get("ok").and_then(Value::as_bool) != Some(false) {
+        if app.state::<BackendSessionState>().current_user_id().await != Some(usage_account) {
+            return Err("账户已切换，请重新运行任务".into());
+        }
+        if predict_result.get("usage_record_id").is_some() && !predict_result["usage_record_id"].is_null() {
+            let b=&predict_result["brain_token_billing"];
+            if b["billingEnabled"] != true || !(b["applied"]==true || b["idempotent"]==true || b["mode"]=="no_billable_usage") {
+                return Err("Token 结算未确认".into());
+            }
+        } else {
+            let receipt = crate::model_usage::settle_recording(&app, &format!("eeg_image-{}", params.session_id), "EEG_IMAGE", &artifact, &usage_mode).await?;
+        predict_result["brain_token_usage"] = receipt["brain_token_usage"].clone();
+        predict_result["brain_token_billing"] = receipt["brain_token_billing"].clone();
+        }
+    }
     tracing::info!(
         session_id = %params.session_id,
         predict_result = %predict_result,

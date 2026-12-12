@@ -215,6 +215,9 @@ export default function CoverLogin({
 
   return (
     <div className={`cover-page cover-page--wireframe cover-page--${step}`}>
+      <p style={{position:'absolute',top:12,left:20,fontSize:12,color:'#64748b'}}>
+        {resolvedBaseUrl.includes('127.0.0.1') || resolvedBaseUrl.includes('localhost') ? '本地环境' : '服务地址'} · {resolvedBaseUrl}
+      </p>
       {/* ---- Step: Role ---- */}
       {step === 'role' && (
         <>

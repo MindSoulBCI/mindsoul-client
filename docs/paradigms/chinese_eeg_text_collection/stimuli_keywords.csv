@@ -1,0 +1,8 @@
+class_id,class_name_zh,task,instruction,active
+kw_lamp,台灯,keyword,圆点出现后想象自然说出“台灯”一次,1
+kw_ac,空调,keyword,圆点出现后想象自然说出“空调”一次,1
+kw_tv,电视,keyword,圆点出现后想象自然说出“电视”一次,1
+kw_fridge,冰箱,keyword,圆点出现后想象自然说出“冰箱”一次,1
+kw_phone,手机,keyword,圆点出现后想象自然说出“手机”一次,1
+kw_fan,风扇,keyword,圆点出现后在心里默念“风扇”一次,1
+kw_curtain,窗帘,keyword,圆点出现后在心里默念“窗帘”一次,1

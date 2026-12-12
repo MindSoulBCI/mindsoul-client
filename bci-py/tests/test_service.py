@@ -9,6 +9,8 @@ from typing import List, Optional, Tuple
 import numpy as np
 
 from bci_py.service import RealSidecarService, build_marker_annotation
+from bci_py.bdf_recorder import BdfWriter
+from pathlib import Path
 
 
 class FakeAdapter:
@@ -156,7 +158,7 @@ class RealSidecarServiceTests(unittest.TestCase):
             }
         )
 
-        self.assertEqual(len(profiles_response['payload']['profiles']), 4)
+        self.assertEqual(len(profiles_response['payload']['profiles']), 5)
         self.assertEqual(configure_response['kind'], 'response')
         self.assertEqual(configure_response['payload']['deviceProfileId'], 'neuracle_w3_parrot32')
         self.assertEqual(configure_response['payload']['channelCount'], 2)
@@ -428,13 +430,20 @@ class RealSidecarServiceTests(unittest.TestCase):
     def test_mi_model_train_request_forwards_save_path(self) -> None:
         service = self._make_service(adapter=FakeAdapter())
         service.adapter.connect()
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        data_path = Path(directory.name) / 'train.bdf'
+        writer = BdfWriter(str(data_path))
+        writer.open(['C3','C4'], 1000, 1000)
+        writer.write_data(np.ones((2,4000)))
+        writer.close()
 
         response, outgoing, should_stop = service.handle_request(
             {
                 'id': 'req-mi-train',
                 'path': '/bci/mi/model/train',
                 'payload': {
-                    'dataPath': '/tmp/train.bdf',
+                    'dataPath': str(data_path),
                     'savePath': '/tmp/models/user01_mi',
                 },
             }
@@ -443,9 +452,11 @@ class RealSidecarServiceTests(unittest.TestCase):
         self.assertFalse(should_stop)
         self.assertEqual(outgoing, [])
         self.assertEqual(response['kind'], 'response')
+        self.assertEqual(response['payload']['model_input_usage']['validSamples'],4000)
+        self.assertEqual(response['payload']['model_input_usage']['channelCount'],2)
         self.assertEqual(
             service.adapter.last_train_args,
-            ('/tmp/train.bdf', '/tmp/models/user01_mi'),
+            (str(data_path), '/tmp/models/user01_mi'),
         )
 
     def test_device_connect_and_status_report_connected(self) -> None:
@@ -605,7 +616,7 @@ class RealSidecarServiceTests(unittest.TestCase):
             self.assertEqual(outgoing, [])
             self.assertEqual(adapter.classify_calls, 0)
 
-    def test_xr_ssvep_classify_returns_result_only(self) -> None:
+    def test_xr_ssvep_classify_returns_result_with_input_usage(self) -> None:
         adapter = FakeAdapter()
         service = self._make_service(adapter=adapter)
 
@@ -626,7 +637,9 @@ class RealSidecarServiceTests(unittest.TestCase):
         self.assertFalse(should_stop)
         self.assertEqual(response['path'], '/xr/ssvep/classify')
         self.assertEqual(outgoing, [])
-        self.assertEqual(response['payload'], {'result': 0})
+        self.assertEqual(response['payload']['result'], 0)
+        self.assertGreater(response['payload']['model_input_usage']['validSamples'],0)
+        self.assertEqual(response['payload']['model_input_usage']['requestId'],response['replyTo'])
         self.assertEqual(adapter.classify_calls, 1)
 
     def test_xr_ssvep_classify_retries_once_after_connection_reset(self) -> None:
@@ -661,7 +674,9 @@ class RealSidecarServiceTests(unittest.TestCase):
 
         self.assertFalse(should_stop)
         self.assertEqual(outgoing, [])
-        self.assertEqual(response['payload'], {'result': 0})
+        self.assertEqual(response['payload']['result'], 0)
+        self.assertGreater(response['payload']['model_input_usage']['validSamples'],0)
+        self.assertEqual(response['payload']['model_input_usage']['requestId'],response['replyTo'])
         self.assertEqual(adapter.classify_calls, 2)
         self.assertEqual(adapter.connect_calls, 2)
 
@@ -686,7 +701,7 @@ class RealSidecarServiceTests(unittest.TestCase):
         self.assertEqual(response['payload']['loaded'], True)
         self.assertTrue(adapter._algorithm_set)
 
-    def test_mi_classify_returns_result_only(self) -> None:
+    def test_mi_classify_returns_result_with_input_usage(self) -> None:
         adapter = FakeAdapter()
         service = self._make_service(adapter=adapter)
 
@@ -702,7 +717,9 @@ class RealSidecarServiceTests(unittest.TestCase):
 
         self.assertFalse(should_stop)
         self.assertEqual(outgoing, [])
-        self.assertEqual(response['payload'], {'result': 0})
+        self.assertEqual(response['payload']['result'], 0)
+        self.assertGreater(response['payload']['model_input_usage']['validSamples'],0)
+        self.assertEqual(response['payload']['model_input_usage']['requestId'],response['replyTo'])
         self.assertEqual(adapter.classify_calls, 1)
 
     def test_device_disconnect_reports_disconnected(self) -> None:

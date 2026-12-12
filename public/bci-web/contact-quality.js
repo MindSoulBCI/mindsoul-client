@@ -18,7 +18,7 @@ const NEURACLE = {
   PO3:[165,396],PO4:[275,396],O1:[165,438],OZ:[220,446],O2:[275,438],
 };
 export const HUIREN = {...NEURACLE,FPZ:[220,48],AF3:[175,105],AFZ:[220,105],AF4:[265,105],FCZ:[220,201],CPZ:[220,298],POZ:[220,396],FC3:[140,201],FC4:[300,201],CP3:[140,298],CP4:[300,298],FT7:[38,191],FT8:[402,191],TP7:[38,307],TP8:[402,307],PO7:[110,402],PO8:[330,402]}; // EEGPro's documented 32-channel 10-20 positions; no Boruien A1/A2 remapping.
-function positions(profile) { return profile === 'huiren_eegpro32' ? HUIREN : profile === 'neuracle_w3_parrot32' ? NEURACLE : BORUIEN; }
+function positions(profile) { return profile === 'huiren_eegpro32' ? HUIREN : ['neuracle_w3_parrot32','neuracle_neusenw'].includes(profile) ? NEURACLE : BORUIEN; }
 export function contactMapNodes(channels, profile = 'boruien_eeg32pro', includeMissing = false) {
   const map = positions(profile);
   const nodes = channels.filter(c => map[c.channel.toUpperCase()]).map(c => ({...c, present:true,

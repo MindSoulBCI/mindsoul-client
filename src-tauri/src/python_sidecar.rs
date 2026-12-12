@@ -332,6 +332,8 @@ pub fn start_python_sidecar_stream<R: Runtime>(
     }
     // 设置环境变量
     command.env("BCI_LOG_DIR", &log_dir);
+    command.env("PYTHONUTF8", "1");
+    command.env("PYTHONIOENCODING", "utf-8");
     // 支持模拟器模式：BCI_SDK_MODE=simulator 使用 eeg_simulator 替代真实 SDK
     if let Ok(sdk_mode) = std::env::var("BCI_SDK_MODE") {
         command.env("BCI_SDK_MODE", sdk_mode);
@@ -476,9 +478,16 @@ pub async fn protocol_request_to_python<R: Runtime>(
     state: State<'_, PythonSidecarState>,
     request: &WireMessage,
 ) -> Result<WireMessage, String> {
-    let normalized = normalize_python_request(request);
-
-    match normalized.path.as_str() {
+    let mut normalized = normalize_python_request(request);
+    let usage_account = app.state::<crate::backend::api::BackendSessionState>().current_user_id().await;
+    let task=crate::model_usage::request_task(&normalized.path,&normalized.payload);
+    let selected=crate::model_usage::mode(&app,&task).await;
+    if normalized.path=="/bci/model/image32/sample" || normalized.path.contains("predict") || normalized.path.contains("classif") || normalized.path.ends_with("/train") || normalized.path.ends_with("/v26-prepare") {
+        crate::model_usage::preflight(&app).await?;
+    }
+    normalized.payload["usageMode"]=serde_json::json!(selected);
+    let app_for_usage = app.clone();
+    let mut response = match normalized.path.as_str() {
         "/bci/stream/start" => {
             ensure_python_process_running(app, &state)?;
             forward_request_to_python(&state, &normalized).await
@@ -501,7 +510,32 @@ pub async fn protocol_request_to_python<R: Runtime>(
             ensure_python_process_running(app, &state)?;
             forward_request_to_python(&state, &normalized).await
         }
+    }?;
+    if response.kind == KIND_RESPONSE {
+        let prediction = matches!(normalized.path.as_str(), "/bci/model/image32/sample" | "/bci/intent/train" | "/bci/intent/predict" | "/bci/mi/workbench/predict" | "/bci/model/predict" | "/xr/ssvep/classify" | "/bci/classification/run");
+        if (prediction || (normalized.path == "/bci/attention/predict" && response.payload["valid"] == true)) && response.payload.get("model_input_usage").is_none() && response.payload["usage_record_id"].is_null() {
+            return Err("模型未返回有效计量信息，未确认 Token 结算，请重试".into());
+        }
+        if response.payload.get("usage_record_id").is_some() && !response.payload["usage_record_id"].is_null() {
+            let b=&response.payload["brain_token_billing"];
+            if usage_account.is_none() || app_for_usage.state::<crate::backend::api::BackendSessionState>().current_user_id().await != usage_account {
+                return Err("账户已切换，请重新运行任务".into());
+            }
+            if b["billingEnabled"] != true || !(b["applied"]==true || b["idempotent"]==true || b["mode"]=="no_billable_usage") {
+                return Err("Token 结算未确认".into());
+            }
+            let _=app_for_usage.emit("brain_token_usage",serde_json::json!({"task_type":task,"brain_token_usage":response.payload["brain_token_usage"],"brain_token_billing":b}));
+        } else if let Some(mut usage) = response.payload.get("model_input_usage").cloned() {
+            if usage_account.is_none() || app_for_usage.state::<crate::backend::api::BackendSessionState>().current_user_id().await != usage_account {
+                return Err("账户已切换，请重新运行任务".into());
+            }
+            if usage.get("usageMode").is_none(){usage["usageMode"]=serde_json::json!(selected);}
+            let receipt = crate::model_usage::queue_usage(&app_for_usage, &usage).await?;
+            response.payload["brain_token_usage"] = receipt["brain_token_usage"].clone();
+            response.payload["brain_token_billing"] = receipt["brain_token_billing"].clone();
+        }
     }
+    Ok(response)
 }
 
 fn normalize_python_request(request: &WireMessage) -> WireMessage {
@@ -533,8 +567,12 @@ async fn forward_request_to_python(
     let outgoing = request.clone();
 
     // connect 操作需要等待硬件连接，使用较长超时
-    let timeout_secs = if request.path == "/bci/ssvep/calibration/restore" {
+    let timeout_secs = if matches!(request.path.as_str(), "/bci/collection/export" | "/bci/recording/export") {
+        180
+    } else if request.path == "/bci/ssvep/calibration/restore" {
         120
+    } else if matches!(request.path.as_str(), "/bci/model/predict" | "/bci/model/image32/sample") {
+        200
     } else if request.path == "/bci/device/impedance" {
         20
     } else if request.path.contains("/connect") {

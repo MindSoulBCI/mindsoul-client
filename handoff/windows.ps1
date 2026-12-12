@@ -1,9 +1,11 @@
 ﻿param([ValidateSet('Check','Setup','Hardware','Simulator','Replay','Build')][string]$Action='Check')
 $ErrorActionPreference='Stop'
+$env:MINDSOUL_BACKEND_URL='https://mindsoul.cn'
 $env:PYTHONUTF8='1'
 $env:PYTHONIOENCODING='utf-8'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $root=(Get-Location).Path
+$appVersion=(Get-Content (Join-Path $root "package.json") -Raw | ConvertFrom-Json).version
 New-Item -ItemType Directory -Force -Path "$root\handoff-logs" | Out-Null
 Start-Transcript -Path "$root\handoff-logs\$Action-$(Get-Date -Format yyyyMMdd-HHmmss).txt" | Out-Null
 function Run([string]$exe,[string[]]$arguments) {
@@ -30,6 +32,7 @@ try {
         }
         PythonCheck $py
         Run $py @('-m','pip','install','--upgrade','pip')
+        Run $py @('-m','pip','install','torch>=2.6,<3','--index-url','https://download.pytorch.org/whl/cpu')
         Run $py @('-m','pip','install','-e','.\bci-py','pyinstaller','pytest')
         Run 'npm.cmd' @('ci')
         & cargo tauri --version
@@ -39,6 +42,7 @@ try {
     }
     if (-not (Test-Path $py)) { throw 'Run 02-setup.cmd first.' }
     PythonCheck $py
+    Run $py @((Join-Path $PSScriptRoot 'check-release-locks.py'))
     if ($Action -ne 'Replay' -and $Action -ne 'Setup') { Run $py @('.\handoff\check-sdk.py') }
     else { Run $py @((Join-Path $PSScriptRoot 'check-replay.py')) }
     if ($Action -eq 'Check') {
@@ -54,6 +58,7 @@ try {
         $env:BCI_SDK_MODE='hardware'
         Run $py @('-m','pytest','-q','.\bci-py\tests')
         Run 'npm.cmd' @('test','--','--run')
+        Run 'npm.cmd' @('run','test:collection')
         Push-Location '.\bci-py'
         try { Run $py @('-m','PyInstaller','bci-py.spec','--clean','--noconfirm') } finally { Pop-Location }
         $sidecar='.\src-tauri\resources\sidecars\bci-py'
@@ -69,11 +74,22 @@ try {
         Copy-Item '.\handoff\portable-start.cmd' "$portable\START-HARDWARE.cmd"
         Copy-Item '.\handoff\portable-start-replay.cmd' "$portable\START-REPLAY.cmd"
         Copy-Item '.\handoff\portable-readme.md' "$portable\README.md"
-        foreach ($doc in @('USER-GUIDE.md','RELEASE-NOTES.md','VALIDATION.md','THIRD-PARTY-NOTICES.md')) {
+        foreach ($doc in @('USER-GUIDE.md','RELEASE-NOTES.md','THIRD-PARTY-NOTICES.md','BORUIEN-CONNECTION.md','MI-V26.md','ROBOT-PARADIGMS.md','DEPLOYMENT.md')) {
             Copy-Item (Join-Path $root $doc) (Join-Path $portable $doc)
         }
         Copy-Item '.\handoff\portable-start-here.txt' "$portable\START-HERE.txt"
-        Compress-Archive -Path "$portable\*" -DestinationPath "$root\Mindsoul1.0-Windows-Portable.zip" -Force
+        Copy-Item '.\19-check-online-token.cmd' "$portable\19-check-online-token.cmd"
+        New-Item -ItemType Directory -Force -Path "$portable\handoff" | Out-Null
+        Copy-Item '.\handoff\check-online-token.ps1' "$portable\handoff\check-online-token.ps1"
+        Copy-Item ".\protocols-20261124" "$portable\protocols-20261124" -Recurse
+        New-Item -ItemType Directory -Path "$portable/OpenLAV/emotion" -Force | Out-Null
+        Copy-Item './public/bci-web/affect-materials/ATTRIBUTION.md' "$portable/OpenLAV/ATTRIBUTION.md"
+        Copy-Item './public/bci-web/affect-materials/emotion/stimulus_manifest.csv' "$portable/OpenLAV/emotion/stimulus_manifest.csv"
+        Copy-Item '.\docs\IMAGE32-API.md' "$portable\IMAGE32-API.md"
+        Copy-Item '.\20-configure-image32.cmd' "$portable\20-configure-image32.cmd"
+        Copy-Item '.\handoff\configure-image32.ps1' "$portable\handoff\configure-image32.ps1"
+        Set-Content "$portable\VERSION.txt" "Mindsoul $appVersion - formal BrainToken settlement"
+        Compress-Archive -Path "$portable\*" -DestinationPath "$root\Mindsoul${appVersion}-Windows-Portable.zip" -Force
         Write-Host 'Portable zip built. Test it on a second Windows PC before delivery.'
     }
 } catch { Write-Host "FAILED: $_" -ForegroundColor Red; exit 1 }

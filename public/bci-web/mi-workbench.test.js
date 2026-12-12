@@ -79,9 +79,9 @@ describe('MI live results and simple participant cues', () => {
 });
 
 
-it('only offers the three requested classes and computes a 180-trial default plan',()=>{
-  const a=app();expect(miWorkbenchMixin.computed.miClasses.call(a)).toEqual(['left','right','rest']);
-  expect(miWorkbenchMixin.computed.miPlanCount.call(a)).toBe(180);
+it('defaults to the v26 four-class 160-trial plan and retains LDA',()=>{
+  const a=app();expect(miWorkbenchMixin.computed.miClasses.call(a)).toEqual(['left','right','feet','rest']);
+  expect(miWorkbenchMixin.computed.miPlanCount.call(a)).toBe(160);
 });
 
 it('defaults to MI channels and centers the independently scaled review waveform',()=>{

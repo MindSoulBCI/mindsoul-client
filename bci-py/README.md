@@ -10,7 +10,7 @@ sidecar 通过 `/bci/device/profiles` 和 `/bci/device/configure` 暴露两个�
 博睿康数据按厂家 MATLAB API 解析为小端 `float32`，帧内顺序为 EEG 通道后接可选 TRG 通道。通道标签与采样率由 BCI Web 配置，并同步用于实时预览和 BDF 录制。
 
 `bci-py` 是桌面端集成的 Python sidecar 项目目录。
-当前仓库同时保留了 `bci-pydemo` 作为无硬件场景下的 demo sidecar。
+当前仓库同时保留了 [`bci-pydemo`](/Users/sunxiaolong/projects/bci-desktop/bci-pydemo) 作为无硬件场景下的 demo sidecar。
 
 当前阶段：
 

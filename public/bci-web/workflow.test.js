@@ -64,3 +64,21 @@ describe('EEG workflow transitions', () => {
     expect(a.impedanceChannels).toEqual([]);
   });
 });
+
+it('writes the old task end marker before switching task identity',async()=>{
+ const a=app();a.miWB={active:false};a.paradigmPage='humanoid';a.taskRunning=true;
+ let finish;const recorded=[];
+ a.taskStopCollection=vi.fn(async()=>{recorded.push(a.paradigmPage);await new Promise(resolve=>{finish=resolve;});a.taskRunning=false;});
+ const changing=a.openParadigm('emotion');
+ expect(a.paradigmPage).toBe('humanoid');expect(recorded).toEqual(['humanoid']);
+ finish();await changing;expect(a.paradigmPage).toBe('emotion');
+});
+it('keeps the active task selected while model inference is busy',async()=>{
+ const a=app();a.paradigmPage='eeg-image';a.taskBusy=true;
+ await a.openParadigm('choose');expect(a.paradigmPage).toBe('eeg-image');expect(a.miStopOnline).not.toHaveBeenCalled();
+});
+it('awaits reading task completion before entering another task',async()=>{
+ const a=app();a.miWB={active:false};a.paradigmPage='eeg-text';a.textTaskRunning=true;
+ let finish;a.textTaskStop=vi.fn(()=>new Promise(resolve=>{finish=resolve;}));
+ const changing=a.openParadigm('mi');expect(a.paradigmPage).toBe('eeg-text');finish();await changing;expect(a.paradigmPage).toBe('humanoid');expect(a.taskMode).toBe('collection');
+});

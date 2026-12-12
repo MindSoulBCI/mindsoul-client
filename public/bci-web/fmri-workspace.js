@@ -1,7 +1,7 @@
 import {inspectModelFile} from './model-workspace.js';
 import {FMRI_DEFAULT_BASE,serviceBase,serviceUrl,jsonRequest,submitFmri,artifactLinks,artifactBytes,validateFmriInput} from './fmri-api.js';
 import {parseFmriNpy,drawFmriSlices} from './fmri-volume.js';
-const KEY='bci.fmri.job.v1';
+const KEY='bci.fmri.job.v2';
 const phases={queued:'排队中',preprocessing:'预处理中',predicting:'预测中',completed:'已完成',failed:'失败'};
 export const FmriWorkspace={
  data(){return{base:FMRI_DEFAULT_BASE,file:null,metadata:null,fileBusy:false,error:'',notice:'',healthy:null,healthBusy:false,
@@ -32,8 +32,10 @@ export const FmriWorkspace={
   async submit(){if(!this.canSubmit)return;this.error='';this.notice='';this.uploading=true;this.controller=new AbortController();
    let base;
    try{base=serviceBase(this.base);validateFmriInput(this.file,this.metadata);}catch(e){this.error=e.message;this.uploading=false;return;}
-   try{const r=await submitFmri(base,this.file,this.metadata,{signal:this.controller.signal});
-    this.job={id:r.job_id,status:r.status||'queued',status_url:r.status_url,base,submittedAt:Date.now(),model_id:r.model_id};this.persist();
+   try{const policy=typeof window!=='undefined'&&window.__TAURI__?.core?.invoke?await window.__TAURI__.core.invoke('prepare_model_usage',{taskType:'EEG_FMRI'}):{usageMode:'test'};
+    const inputUsage={requestId:'fmri-'+crypto.randomUUID(),taskType:'EEG_FMRI',usageMode:policy.usageMode,channelCount:this.metadata.channels,samplingRateHz:this.metadata.rate,validSamples:Math.round(this.metadata.duration*this.metadata.rate),sourceType:'uploaded_eeg'};
+    const r=await submitFmri(base,this.file,this.metadata,{signal:this.controller.signal});
+    this.job={id:r.job_id,status:r.status||'queued',status_url:r.status_url,base,submittedAt:Date.now(),model_id:r.model_id,inputUsage};this.persist();
    }catch(e){this.submissionUnknown=true;this.error=e.name==='AbortError'?'提交已中止，服务端任务状态待确认':e.message+'；提交状态待确认';}
    finally{this.uploading=false;this.controller=null;}
    if(this.job&&!this.disposed)await this.poll();},
@@ -45,7 +47,11 @@ export const FmriWorkspace={
     if(version!==this.requestVersion)break;
     if(typeof r.status!=='string'||!phases[r.status])throw new Error('服务返回了未识别的任务状态');
     this.job.status=r.status;this.rawResult=r;this.persist();
-    if(r.status==='completed'){this.links=artifactLinks(this.job.base,r);if(!this.links.length)this.notice='任务已完成，但返回结果中没有可识别的下载地址';break;}
+    if(r.status==='completed'){
+     if(typeof window!=='undefined'&&window.__TAURI__?.core?.invoke&&!this.job.usageSettled){
+      try{if(r.usage_record_id){const b=r.brain_token_billing;if(!(b?.billingEnabled===true&&(b.applied===true||b.idempotent===true||b.mode==='no_billable_usage')))throw Error('Token 结算未确认');}else{if(!this.job.inputUsage)throw Error('缺少计量元数据');Object.assign(this.rawResult,await window.__TAURI__.core.invoke('report_model_usage',{usage:this.job.inputUsage}));}this.job.usageSettled=true;this.persist();}catch(error){this.rawResult=null;throw error;}
+     }
+     this.links=artifactLinks(this.job.base,r);if(!this.links.length)this.notice='任务已完成，但返回结果中没有可识别的下载地址';break;}
     if(r.status==='failed'){this.error=typeof r.error==='string'?r.error:typeof r.detail==='string'?r.detail:r.error?.message||'服务端任务失败';break;}
     await this.waitPoll();
    }}catch(e){if(version===this.requestVersion)this.error=e.message+'；可继续查询同一任务';}

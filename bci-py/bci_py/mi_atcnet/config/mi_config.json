@@ -1,0 +1,59 @@
+{
+  "paradigm": {
+    "labels": {
+      "1": "left_hand",
+      "2": "right_hand",
+      "3": "feet"
+    },
+    "trial_seconds": 10.0,
+    "fixation": [
+      0.0,
+      2.0
+    ],
+    "cue": [
+      2.0,
+      4.0
+    ],
+    "motor_imagery": [
+      4.0,
+      8.0
+    ],
+    "break": [
+      8.0,
+      10.0
+    ]
+  },
+  "preprocessing": {
+    "source_rate_hz": 1000,
+    "target_rate_hz": 250,
+    "fmin_hz": 1.0,
+    "fmax_hz": 47.0,
+    "input_unit": "microvolt",
+    "model_unit": "volt"
+  },
+  "edapt": {
+    "model_name": "ATCNet",
+    "pretrain_dataset": "BNCI2014_001",
+    "pretrain_epochs": 30,
+    "lr_pretrain": 0.0003,
+    "optimizer_type_pretrain": "Adam",
+    "weight_decay_pretrain": 0.0,
+    "batch_size_pretrain": 64,
+    "cft_window_size": 50,
+    "finetune_epochs": 3,
+    "finetune_warmup_trials": 6,
+    "lr_finetune": 0.0003,
+    "optimizer_type_finetune": "Adam",
+    "weight_decay_finetune": 0.0,
+    "batch_size_finetune": 50,
+    "finetune_mode": "full",
+    "use_tta": false,
+    "alignment_type": "none",
+    "use_adabn": false,
+    "seed": 42
+  },
+  "impedance": {
+    "enabled": false,
+    "status": "reserved_pending_manufacturer_confirmation"
+  }
+}

@@ -29,12 +29,18 @@ def _should_log_eeg_message(message: dict) -> bool:
     return True
 
 
+def configure_stdio():
+    for pipe in (sys.stdin,sys.stdout,sys.stderr):
+        if hasattr(pipe,'reconfigure'):pipe.reconfigure(encoding='utf-8',errors='strict')
+
+
 def run_once() -> None:
     response, _, _ = handle_request({"id": "web-once", "path": "/bci/classification/run"})
     emit(response)
 
 
 def run_stream() -> None:
+    configure_stdio()
     # 初始化日志系统
     setup_logging(log_level=logging.DEBUG)
     logger = logging.getLogger(__name__)
@@ -108,7 +114,7 @@ def run_stream() -> None:
                     else:
                         emit(error_for(request, 'IMPEDANCE_BUSY', '接触检测正在进行，请等待本次结果'))
                     continue
-                if request.get('path') in ('/xr/ssvep/classify', '/bci/mi/model/train', '/bci/ssvep/calibration/restore', '/bci/mi/workbench/phase', '/bci/mi/workbench/predict'):
+                if request.get('path') in ('/bci/model/status', '/bci/mi/workbench/v26-prepare', '/bci/model/predict', '/xr/ssvep/classify', '/bci/mi/model/train', '/bci/ssvep/calibration/restore', '/bci/mi/workbench/phase', '/bci/mi/workbench/predict'):
                     # Main loop keeps emitting EEG and accepting stop/disconnect during classification.
                     def classify_in_background(local_request):
                         try:

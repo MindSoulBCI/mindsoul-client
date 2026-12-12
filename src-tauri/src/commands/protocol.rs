@@ -82,6 +82,10 @@ pub async fn protocol_request<R: Runtime>(
             log_core_message("send", &response);
             Ok(response)
         }
+        ("xr", "/xr/marker/report") => {
+            let response = protocol_request_to_python(app, python_state, &message).await?;
+            Ok(response)
+        }
         ("xr", _) => {
             match send_vr_request(session_state, message.path.clone(), message.payload.clone())
                 .await

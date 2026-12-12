@@ -1,0 +1,74 @@
+{
+  "selectedSeeds": [
+    20260922,
+    20261002,
+    20261117
+  ],
+  "riemannC": 0.01,
+  "riemannWeight": 0.1,
+  "classScales": {
+    "left_hand": 1.1,
+    "right_hand": 1.0,
+    "feet": 0.95,
+    "rest": 0.95
+  },
+  "stackC": 0.01,
+  "stackWeight": 0.0,
+  "restRescue": {
+    "ratio": 0.7,
+    "maxTop": 0.42,
+    "restBoost": 1.05,
+    "maxValidationRecallDrop": 0.02
+  },
+  "stackFeatureOrder": {
+    "eegnetSeeds": [
+      20260922,
+      20261002,
+      20261117
+    ],
+    "includeRiemann": true
+  },
+  "labels": [
+    "left_hand",
+    "right_hand",
+    "feet",
+    "rest"
+  ],
+  "eaBufferEpochs": 20,
+  "modelVersion": "ea-eegnet-recallprotected-restrescue-v26",
+  "bands": [
+    [
+      8,
+      12
+    ],
+    [
+      12,
+      16
+    ],
+    [
+      16,
+      20
+    ],
+    [
+      20,
+      24
+    ],
+    [
+      24,
+      30
+    ]
+  ],
+  "sfreq": 80.0,
+  "riemannClasses": [
+    "feet",
+    "left_hand",
+    "rest",
+    "right_hand"
+  ],
+  "stackClasses": [
+    "feet",
+    "left_hand",
+    "rest",
+    "right_hand"
+  ]
+}

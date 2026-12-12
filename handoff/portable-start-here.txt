@@ -1,3 +1,4 @@
-Mindsoul1.0 Windows 便携版
-完整解压后运行 START-HARDWARE.cmd。请勿单独移动 mindsoul.exe 或删除 resources。
-离线回放使用 START-REPLAY.cmd。慧仁串口诊断使用 18-diagnose-huiren-usb.cmd。
+MindSoul 2.0 (2.0.0)
+
+Windows：完整解压。源码先运行 02-setup.cmd，再运行 03-start-hardware.cmd；需要便携包时运行 05-build-portable.cmd。便携包运行 START-HARDWARE.cmd。使用正式账户登录，模型调用由 BrainToken 结算；采集/导出不因显示波形而计费。
+部署、验收及发布要求见 DEPLOYMENT.md。

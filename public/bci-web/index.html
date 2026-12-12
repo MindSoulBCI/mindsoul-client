@@ -1,17 +1,21 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
-    <meta name="bci-build" content="Mindsoul1.0" />
+    <meta name="bci-build" content="MindSoul-2.0.0" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Mindsoul</title>
+    <title>MindSoul</title>
     <link rel="icon" href="./favicon.ico" />
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./task-ui.css" />
     <script src="./vue.js"></script>
-    </head>
+    <link rel="stylesheet" href="./robot-paradigms.css" />
+<link rel="stylesheet" href="./research-collection.css" />
+<link rel="stylesheet" href="./affect-cognition.css" />
+</head>
   <body>
     <div id="app" class="app-shell" v-cloak>
-      <header class="topbar"><div class="brand-block"><img class="brand-mark" src="./mindsoul-logo.png" alt="MindSoul" /><strong>Mindsoul</strong></div><div class="header-status"><span :class="{ok:hasBridge}">{{ hasBridge ? '已连接' : '未连接' }}</span><span>{{ pyConnected ? uiDeviceName : '未连接设备' }}</span><span v-if="userInfo">{{ userInfo.username || userInfo.id }}</span></div></header>
+      <header class="topbar"><div class="brand-block"><img class="brand-mark" src="./mindsoul-logo.png" alt="MindSoul" /><strong>MindSoul</strong></div><div class="header-status"><span class="client-status" :class="{ok:hasBridge}"><i></i>{{ hasBridge ? '客户端就绪' : '预览模式' }}</span><span>{{ pyConnected ? uiDeviceName : '未连接设备' }}</span><span v-if="userInfo">{{ userInfo.username || userInfo.id }}</span></div></header>
 
       <nav class="tab-bar">
         <button
@@ -28,8 +32,6 @@
 
       <main class="tab-panels">
 
-        <section v-show="activeTab === 'text'" class="panel"><model-workspace kind="text"></model-workspace></section>
-        <section v-show="activeTab === 'fmri'" class="panel"><fmri-workspace></fmri-workspace></section>
         <section v-show="activeTab === 'xr'" class="panel">
           <div class="panel-grid panel-grid-xr">
             <article class="card">
@@ -72,11 +74,11 @@
               <div class="form-grid">
                 <label>
                   <span>医生编号</span>
-                  <input v-model.number="doctorId" type="number" placeholder="382" />
+                  <input v-model.number="doctorId" type="number" placeholder="实际医生编号" />
                 </label>
                 <label>
                   <span>设备用户ID</span>
-                  <input v-model.number="backendDeviceUserId" type="number" placeholder="2" />
+                  <input v-model.number="backendDeviceUserId" type="number" placeholder="实际设备用户 ID" />
                 </label>
                 <label>
                   <span>服务地址</span>
@@ -127,13 +129,35 @@
                 </label>
               </div>
 
-              <div v-if="selectedEegProfileId === 'boruien_eeg32pro'" class="device-config-grid">
-                <label>连接方式<input value="自动发现" disabled /></label>
-                <label>EEG 通道数<input v-model.number="boruienSettings.channelCount" type="number" disabled /></label>
-                <label>采样率<input :value="boruienSettings.samplingRate + ' Hz'" disabled /></label>
-                <label>数据/唤醒端口<input :value="boruienSettings.tcpPort + ' / ' + boruienSettings.udpPort" disabled /></label>
-                <label class="wide">通道标签<input v-model="boruienSettings.channelLabels" disabled /></label>
-                
+              <div v-if="selectedEegProfileId === 'boruien_eeg32pro'" class="device-config-grid" @change="deviceSelectionDirty = true">
+                <label>连接方案<select v-model="boruienPreset" :disabled="deviceConfigLocked" @change="changeBoruienPreset"><option value="big">108 字节 · 大端</option><option value="little">108 字节 · 小端</option><option value="sdk_compat">厂家模块兼容</option></select></label>
+                <label>脑电通道数<input value="32" disabled /></label><label>采样率<input value="2000 Hz" disabled /></label>
+                <button class="ghost-btn" :disabled="deviceConfigLocked" @click="resetBoruienSettings">恢复 108 字节设置</button>
+                <template v-if="boruienSettings.protocolMode === 'tcp108'">
+                  <label>电脑监听地址<input v-model.trim="boruienSettings.listenHost" :disabled="deviceConfigLocked" placeholder="0.0.0.0" /></label>
+                  <label>放大器地址<input v-model.trim="boruienSettings.amplifierIP" :disabled="deviceConfigLocked" placeholder="自动识别" /></label>
+                  <label>同步盒地址<input v-model.trim="boruienSettings.syncIP" :disabled="deviceConfigLocked" placeholder="自动识别" /></label>
+                  <label>同步盒<select v-model="boruienSettings.syncEnabled" :disabled="deviceConfigLocked"><option :value="true">接收</option><option :value="false">忽略</option></select></label>
+                  <label>数据监听端口<input v-model.number="boruienSettings.tcpPort" type="number" min="1" max="65535" :disabled="deviceConfigLocked" /></label>
+                  <label>唤醒端口<input v-model.number="boruienSettings.udpPort" type="number" min="1" max="65535" :disabled="deviceConfigLocked" /></label>
+                  <label>连接等待<select v-model.number="boruienSettings.connectTimeout" :disabled="deviceConfigLocked"><option :value="15">15 秒</option><option :value="30">30 秒</option><option :value="60">60 秒</option><option :value="120">120 秒</option></select></label>
+                  <label>原始通信诊断<select v-model="boruienSettings.captureRaw" :disabled="deviceConfigLocked"><option :value="true">开启</option><option :value="false">关闭</option></select></label>
+                  <details class="wide device-advanced"><summary>解码设置</summary><div class="device-config-grid">
+                    <label>脑电字节序<select v-model="boruienSettings.eegByteOrder" :disabled="deviceConfigLocked"><option value="big">大端</option><option value="little">小端</option></select></label>
+                    <label>脑电包序号字节序<select v-model="boruienSettings.sequenceByteOrder" :disabled="deviceConfigLocked"><option value="big">大端</option><option value="little">小端</option></select></label>
+                    <label>24 位编码<select v-model="boruienSettings.adcEncoding" :disabled="deviceConfigLocked"><option value="signed">有符号补码</option><option value="offset_binary">偏移二进制</option></select></label>
+                    <label>硬件增益<select v-model.number="boruienSettings.adcGain" :disabled="deviceConfigLocked"><option v-for="gain in [24,12,8,6,4,2,1]" :key="gain" :value="gain">×{{ gain }}</option></select></label>
+                    <label>参考电压 / V<input v-model.number="boruienSettings.adcReferenceVolts" type="number" min="0.1" max="10" step="0.1" :disabled="deviceConfigLocked" /></label>
+                  </div></details>
+                </template>
+                <label class="wide">通道标签<input v-model="boruienSettings.channelLabels" :disabled="deviceConfigLocked || boruienSettings.protocolMode === 'sdk_compat'" /></label>
+                <div v-if="boruienStatus && boruienSettings.protocolMode === 'tcp108'" class="wide" role="status">放大器 {{ boruienStatus.stats?.eegFrames || 0 }} 帧 · 同步盒 {{ boruienStatus.stats?.syncFrames || 0 }} 帧 · 缺失 {{ boruienStatus.stats?.missingSamples || 0 }} 点</div>
+              </div>
+
+              <div v-else-if="isNeusenW" class="device-config-grid">
+                <label>Collect 转发 IP<input v-model.trim="neusenwSettings.host" :disabled="deviceConfigLocked" /></label>
+                <label>Collect 转发端口<input v-model.number="neusenwSettings.port" :disabled="deviceConfigLocked" type="number" min="1" max="65535" /></label>
+                <p class="wide">在 Collect 勾选一个 EEG 设备并开始转发。导联名称和采样率由转发 Meta 包读取。</p>
               </div>
 
               <div v-else-if="selectedEegProfileId === 'neuracle_w3_parrot32'" class="device-config-grid">
@@ -239,7 +263,7 @@
               </template>
                 <div class="contact-layout">
                   <div class="contact-map">
-                    <svg viewBox="0 0 440 480" role="img" :aria-label="selectedEegProfileId === 'neuracle_w3_parrot32' ? '通用电极位置示意，以 Pony 实际帽型为准' : isHuiren ? '慧仁创欣 EEGPro 电极分布' : '博瑞恩电极分布'">
+                    <svg viewBox="0 0 440 480" role="img" :aria-label="isExternalNeuracle ? '通用电极位置示意，以实际帽型为准' : isHuiren ? '慧仁创欣 EEGPro 电极分布' : '博瑞恩电极分布'">
                       <ellipse cx="220" cy="250" :rx="selectedEegProfileId === 'neuracle_w3_parrot32' ? 178 : 198" ry="213" fill="#fff" stroke="#b8c6d8" stroke-width="2" />
                       <path d="M205 38 L220 18 L235 38 M23 227 Q4 250 23 273 M417 227 Q436 250 417 273" fill="none" stroke="#b8c6d8" stroke-width="2" />
                       <text x="220" y="12" text-anchor="middle" class="map-caption">前额</text>
@@ -269,19 +293,25 @@
 
             </div>
             <div v-show="activeTab === 'eeg' && eegStage === 'acquisition'" class="acquisition-header">
-              <div class="stage-actions"><span role="status"><i class="status-indicator" :class="{active:pyStreaming}"></i>{{ contactTransitionBusy ? '切换中' : impedanceOpen ? '检测模式 · 监看已暂停' : pyStreaming ? '实时监看' : '监看已停止' }}</span><div class="button-row"><button class="ghost-btn" :disabled="workflowLocked || contactTransitionBusy" @click="returnEegStep('device')">更换设备</button><button class="secondary-btn" :disabled="!canOpenContact || impedanceOpen" :title="isRecording || miWB.active ? '请先结束录制或训练' : ''" @click="toggleImpedancePanel">电极检查</button><button class="ghost-btn" :disabled="workflowLocked || impedanceOpen" @click="selectTab('paradigm')">训练</button></div></div>
+              <div class="stage-actions"><span role="status"><i class="status-indicator" :class="{active:pyStreaming}"></i>{{ contactTransitionBusy ? '切换中' : impedanceOpen ? '检测模式 · 监看已暂停' : pyStreaming ? '实时监看' : '监看已停止' }}</span><div class="button-row"><button class="ghost-btn" :disabled="workflowLocked || contactTransitionBusy" @click="returnEegStep('device')">更换设备</button><button class="secondary-btn" :disabled="!canOpenContact || impedanceOpen" :title="isRecording || miWB.active ? '请先结束录制或训练' : ''" @click="toggleImpedancePanel">电极检查</button><button class="ghost-btn" :disabled="workflowLocked || impedanceOpen" @click="selectTab('paradigm')">脑机任务</button></div></div>
             <div v-if="isHuiren && huirenStatus && eegStage==='acquisition'" class="huiren-stream-stats"><span>硬件 32 CH · 已连接 {{huirenMappedChannels.length}}</span><span>有效帧 {{huirenStatus.validFrames}}</span><span>校验异常 {{huirenStatus.checksumErrors}}</span><span>丢帧 {{huirenStatus.lostFrames}}</span><span>电量 {{huirenStatus.batteryPercent ?? '--'}}%</span><span v-if="huirenStatus.diagnostics?.observedFramesPerSecond != null">接收 {{huirenStatus.diagnostics.observedFramesPerSecond}} 帧/秒</span></div>
 
             <div class="eeg-status-grid">
               <div><span>当前设备</span><strong>{{ uiDeviceName }}</strong></div>
               <div><span>设备状态</span><strong :class="{ ok: pyConnected }">{{ pyStreaming ? '采集中' : pyConnected ? '已连接' : '未连接' }}</strong></div>
               <div><span>数据流</span><strong :class="{ ok: pyStreaming }">{{ pyStreaming ? '采集中' : '已停止' }}</strong></div>
-              <div v-if="pyDeviceProfileId === 'neuracle_w3_parrot32'"><span>接收协议</span><strong>{{ pyStreamFormat === 'waiting_for_data' ? '等待数据' : pyStreamFormat }}</strong><small>{{ pyDataValidated ? '已收到有效数据' : '等待首块 EEG' }}</small></div>
+              <div v-if="['neuracle_w3_parrot32','neuracle_neusenw'].includes(pyDeviceProfileId)"><span>接收协议</span><strong>{{ pyStreamFormat === 'waiting_for_data' ? '等待数据' : pyStreamFormat }}</strong><small>{{ pyDataValidated ? '已收到有效数据' : '等待首块 EEG' }}</small></div>
               <div><span>输入采样率</span><strong>{{ pySamplingRate || '--' }} Hz</strong></div>
               <div><span>通道</span><strong>{{ pyChannelCount || '--' }} ch</strong></div>
               
               
             </div>
+
+            <details v-if="neusenwCoverage.length" class="card">
+              <summary>NeuSen W 模型导联核对</summary>
+              <p>{{liveWaveformBuffer.labels.join(' · ')}}</p>
+              <ul><li v-for="row in neusenwCoverage" :key="row.model"><strong>{{row.model}}</strong> · {{row.required}} 导 · {{row.note || (row.missing.length?'缺 '+row.missing.join('、'):'所需导联齐全')}}</li></ul>
+            </details>
 
             <div class="eeg-control-strip">
               <div class="control-group">
@@ -328,7 +358,7 @@
               <span v-if="displayFilterMessage" class="control-hint" role="status">{{ displayFilterMessage }}</span>
             </div>
 
-            <details class="signal-diagnostics" v-show="activeTab === 'eeg' && eegStage === 'acquisition'"><summary>设备诊断</summary><button class="ghost-btn" :disabled="!hasBridge || !pyStreaming || signalDiagnosticBusy" @click="exportSignalDiagnostic">{{ signalDiagnosticBusy ? '导出中…' : '导出信号诊断' }}</button><span>{{ signalDiagnosticMessage }}</span></details>
+            <section v-if="isHuiren && pyConnected" class="huiren-health-panel"><div class="card-head"><strong>慧仁持续采集监测</strong><button class="quiet-link" :disabled="huirenHealthBusy" @click="huirenExportHealth">导出监测记录</button></div><div class="health-metrics"><span>有效帧 {{huirenHealth?.serial?.validFrames??'—'}}</span><span>校验异常 {{huirenHealth?.serial?.checksumErrors??'—'}}</span><span>序号丢帧 {{huirenHealth?.serial?.lostFrames??'—'}}</span><span>队列 {{huirenHealth?.serial?.queueSamples??'—'}} 样本</span><span>接收速率 {{huirenHealth?.serial?.observedFramesPerSecond??'—'}} 帧/秒</span><span>距上次串口数据 {{huirenHealth?.serial?.lastRxAgeSeconds??'—'}} 秒</span></div><p v-for="finding in huirenHealth?.findings||[]" :key="finding" role="status">{{finding}}</p><p v-if="huirenHealthExport">{{huirenHealthExport}}</p></section><details class="signal-diagnostics" v-show="activeTab === 'eeg' && eegStage === 'acquisition'"><summary>设备诊断</summary><div v-if="boruienStatus" class="device-config-grid"><span>放大器帧 {{ boruienStatus.stats?.eegFrames || 0 }}</span><span>同步盒帧 {{ boruienStatus.stats?.syncFrames || 0 }}</span><span>缺失点 {{ boruienStatus.stats?.missingSamples || 0 }}</span><span v-for="peer in boruienStatus.peers" :key="peer.ip + ':' + peer.port">{{ peer.ip }} · {{ peer.kind === 'eeg' ? '放大器' : peer.kind === 'sync' ? '同步盒' : '识别中' }}{{ peer.closed ? ' · 已断开' : '' }}</span></div><button class="ghost-btn" :disabled="!hasBridge || !pyStreaming || signalDiagnosticBusy" @click="exportSignalDiagnostic">{{ signalDiagnosticBusy ? '导出中…' : '导出信号诊断' }}</button><span>{{ signalDiagnosticMessage }}</span></details>
             <div v-show="activeTab === 'files'" class="offline-toolbar">
               <div>
                 <strong>脑电文件</strong>
@@ -377,7 +407,7 @@
                 <div class="quality-row"><span>采集缺口</span><strong :class="{warn:acquisitionGapCount}">{{acquisitionGapCount}}</strong></div><div class="quality-row"><span>显示跳帧</span><strong :class="{ warn: eegPacketLoss }">{{ eegPacketLoss }}</strong></div>
                 
                 <div class="quality-row"><span>每帧采样点</span><strong>{{ pySampleCount || '--' }}</strong></div>
-                <div class="quality-row"><span>电极检查</span><strong :class="{ok:impedancePassed}">{{ selectedEegProfileId==='neuracle_w3_parrot32' ? externalContactVerified?'已记录':'未检测' : impedanceUpdatedAt ? impedancePassed?'已通过':'未通过' : '未检测' }}</strong></div>
+                <div class="quality-row"><span>电极检查</span><strong :class="{ok:impedancePassed}">{{ isExternalNeuracle ? externalContactVerified?'已记录':'未检测' : impedanceUpdatedAt ? impedancePassed?'已通过':'未通过' : '未检测' }}</strong></div>
 
                 
                 
@@ -408,7 +438,7 @@
               
 
               <p class="replay-feedback" role="status">{{ replayMessage }}</p>
-            </section>            <div class="eeg-export-strip"><button class="ghost-btn" :disabled="!waveformBuffer.channels.length || exportBusy" @click="exportEegSamples">{{ eegDataMode === 'offline' ? '导出片段' : '导出预览' }}</button><button v-if="hasBridge" class="secondary-btn" @click="openExportFolder">打开导出目录</button></div>            <p class="export-feedback" role="status">{{ exportStatus }}</p><section v-show="activeTab === 'eeg'" class="recording-segments">
+            </section>            <div class="eeg-export-strip"><button class="ghost-btn" :disabled="exportBusy || (eegDataMode==='offline' ? !waveformBuffer.channels.length : !recordingFilePath || isRecording)" @click="exportEegSamples">{{ eegDataMode === 'offline' ? '导出原始片段' : '导出原始脑电' }}</button><button v-if="hasBridge" class="secondary-btn" @click="openExportFolder">打开导出目录</button></div>            <p class="export-feedback" role="status">{{ exportStatus }}</p><section v-show="activeTab === 'eeg'" class="recording-segments">
               <div class="segments-heading"><h3>录制段 <span>{{ recordingSegments.length }}</span></h3><div class="button-row"><button class="ghost-btn" :disabled="segmentsBusy || exportBusy" @click="loadRecordingSegments">{{ segmentsBusy ? '刷新中…' : '刷新' }}</button><button class="secondary-btn" :disabled="!recordingSelection.length || exportBusy" @click="exportSegments(recordingSelection)">导出所选 <span v-if="recordingSelection.length">{{ recordingSelection.length }}</span></button><button class="primary-btn" :disabled="!recordingSegments.length || exportBusy" :aria-busy="exportBusy" @click="exportSegments(recordingSegments.map(s => s.recordingId))">{{ exportBusy ? '导出中…' : '全部导出' }}</button></div></div>
               <p v-if="isRecording" class="segment-active"><i class="status-indicator active"></i>录制中 · {{ recordingFilePath.split(/[\\/]/).pop() }}</p>
               <p v-if="segmentsError" class="mi-error" role="alert">{{ segmentsError }}</p>
@@ -421,36 +451,69 @@
 
         <section v-show="activeTab === 'paradigm'" class="panel">
           <div v-show="paradigmPage === 'choose'" class="paradigm-choice">
-            <div class="page-heading"><div><p class="eyebrow">BCI</p><h2>选择训练</h2></div></div>
-            <div class="paradigm-cards"><button aria-label="MI" @click="openParadigm('mi')"><span>01</span><strong>MI</strong><small>运动想象</small><i>→</i></button><button aria-label="SSVEP" @click="openParadigm('ssvep')"><span>02</span><strong>SSVEP</strong><small>视觉诱发</small><i>→</i></button></div>
+            <div class="task-list-heading"><div><p class="eyebrow">BRAIN–COMPUTER INTERFACE</p><h1>选择任务</h1><p>从数据采集到实时识别，开始本次脑机任务。</p></div><span class="task-device-pill" :class="{ready:pyStreaming}"><i></i>{{pyStreaming?'脑电采集中':pyConnected?'设备已连接':'设备未连接'}}</span></div>
+            <div class="paradigm-cards">
+              <button v-for="task in platformTasks" :key="task.id" class="task-card" :class="'task-'+task.icon" :disabled="miBusy||ssvepBusy||taskBusy" @click="openParadigm(task.local)">
+                <span class="task-card-top"><span class="task-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="taskIconPath(task.icon)" /></svg></span><span class="task-card-arrow" aria-hidden="true">↗</span></span>
+                <strong>{{task.name}}</strong><span class="task-description">{{task.description}}</span><span class="task-tag">{{task.tag}}</span>
+              </button>
+            </div>
+            <p v-if="taskError" class="mi-error" role="alert">{{taskError}}</p>
           </div>
-          <div v-show="paradigmPage !== 'choose'" class="training-navigation"><button class="ghost-btn" :disabled="miBusy || ssvepBusy" @click="openParadigm('choose')">← 选择训练</button><strong>{{ paradigmPage === 'mi' ? 'MI' : 'SSVEP' }}</strong><button class="secondary-btn" :disabled="workflowLocked" @click="prepareEeg">设备准备</button></div>
-          <div v-show="paradigmPage === 'mi'" class="mi-workflow">
+          <div v-show="paradigmPage !== 'choose'" class="task-toolbar">
+            <div class="task-breadcrumb"><button class="back-task" :disabled="miBusy||ssvepBusy||taskBusy" @click="openParadigm('choose')"><span aria-hidden="true">‹</span> 选择任务</button><span class="breadcrumb-divider">/</span><h1>{{integratedTask?.name || 'SSVEP'}}</h1></div>
+            <div class="more-tasks"><span>更多任务</span><button v-for="task in otherPlatformTasks" :key="task.id" class="quiet-link" @click="openPlatformTask(task.id)">{{task.name}} <span aria-hidden="true">↗</span></button></div>
+            <div class="task-toolbar-actions"><details class="task-usage"><summary :class="{error:!!tokenError}"><span class="usage-dot"></span>{{tokenAmount}}</summary><div class="usage-popover"><strong>BrainToken</strong><p>{{tokenSummary}}</p><p v-if="tokenError" class="mi-error" role="alert">{{tokenError}}</p><button class="secondary-btn" :disabled="taskBusy" @click="retryTokenUsage">重新检查服务</button></div></details><button v-if="integratedTask && integratedTask.id!=='intent-gallery'" class="quiet-link task-web-link" :disabled="taskBusy" @click="openPlatformTask(integratedTask.id)" title="在平台打开当前任务">网页 <span aria-hidden="true">↗</span></button><button class="secondary-btn" :disabled="workflowLocked" @click="prepareEeg">设备准备</button></div>
+          </div>
+          <section class="collection-summary" aria-label="脑电录制与导出"><div><strong>{{collectionActive?'原始 EEG 录制中':'采集记录与导出'}}</strong><span>{{collectionMessage}}</span><button v-if="collectionActive" class="quiet-link" :disabled="collectionBusy" @click="collectionStop">结束并保存当前任务</button><button class="quiet-link" :disabled="collectionBusy" @click="collectionList">刷新记录</button></div><p v-if="collectionError" class="mi-error" role="alert">{{collectionError}}</p><details><summary>已保存的任务 {{collectionSessions.length}} · 原始脑电＋刺激事件</summary><div v-for="s in collectionSessions" :key="s.id" class="collection-row"><span>{{s.recordingName||s.task}} · {{new Date(s.startedAt).toLocaleString()}} · {{s.status}} · {{s.eventCount}} 个事件</span><button class="secondary-btn" :disabled="collectionBusy||s.status==='active'" @click="collectionExport(s.id)">导出完整分析包</button></div><p class="robot-help">每次任务单独保存脑电、内嵌标记及事件表；MI 正式采集可在会话页导出。</p></details></section>
+          <section v-show="paradigmPage === 'eeg-fmri'" class="task-fmri"><fmri-workspace></fmri-workspace></section>
+          <div v-if="remoteTaskType && taskMode==='prediction'" class="model-compatibility" :class="{warning:taskModelStatus?.connected===false}"><strong>{{ ({EEG_TEXT:'文字识别 · 已接入 32 通道远程模型',EEG_IMAGE:imagePredictionMode==='local32'?'图像识别 · ATMS32 闭集候选':'图像识别 · 63 通道远程模型',EMOTION:'情绪识别 · 已接入 FACED 远程模型'})[remoteTaskType] }}</strong><button class="quiet-link" :disabled="taskBusy" @click="taskCheckModel">检查模型连接</button><span v-if="taskModelStatus">{{taskModelStatus.message}} · {{taskModelStatus.contract?.description}}</span><p v-if="remoteTaskType==='EEG_IMAGE'">{{imagePredictionMode==='local32'?'ATMS32 图库匹配':'63 通道 · 远程图像重建'}}</p><p v-if="remoteTaskType==='EMOTION'">需要 30 秒连续 EEG；通道顺序与格式由模型服务核验。</p><p v-if="taskInputMismatch">{{taskInputMismatch}}</p><p v-if="taskSignalWarning">{{taskSignalWarning}}</p></div>
+          <nav v-if="['eeg-text','eeg-image'].includes(paradigmPage)" class="subnav text-mode-tabs"><button :class="{active:taskMode==='collection'}" :disabled="!!collectionActive||collectionStarting" @click="taskMode='collection'">范式采集</button><button :class="{active:taskMode==='prediction'}" :disabled="!!collectionActive||collectionStarting" @click="taskMode='prediction'">模型识别</button></nav>
+          <nav v-if="paradigmPage==='eeg-image' && taskMode==='prediction'" class="subnav text-mode-tabs" aria-label="图像识别模型">
+            <button :class="{active:imagePredictionMode==='local32'}" :disabled="!!collectionActive||collectionStarting||taskBusy" @click="imagePredictionMode='local32'">32 通道实时匹配</button>
+            <button :class="{active:imagePredictionMode==='remote63'}" :disabled="!!collectionActive||collectionStarting||taskBusy" @click="imagePredictionMode='remote63'">63 通道图像重建</button>
+          </nav>
+          <nav v-if="paradigmPage==='eeg-image' && taskMode==='collection'" class="subnav text-mode-tabs" aria-label="图像识别采集">
+            <button :class="{active:imageCollectionMode==='intent'}" :disabled="!!collectionActive||collectionStarting" @click="imageCollectionMode='intent'">意图图库</button>
+            <button :class="{active:imageCollectionMode==='rsvp'}" :disabled="!!collectionActive||collectionStarting" @click="imageCollectionMode='rsvp'">RSVP 图像采集</button>
+          </nav>
+          <intent-gallery v-if="paradigmPage==='eeg-image'&&taskMode==='collection'&&imageCollectionMode==='intent'" ref="intentCollector"></intent-gallery>
+          <research-collection v-if="taskMode==='collection'&&(paradigmPage==='eeg-text'||(paradigmPage==='eeg-image'&&imageCollectionMode==='rsvp'))" :key="paradigmPage" :kind="paradigmPage" ref="researchCollector"></research-collection>
+          <div v-show="paradigmPage === 'typing'" class="experiment-workflow typing-workflow" :class="{'gaze-workspace':gazeRunning||gazeResume||gazeApproved}">
+            <div class="page-heading"><div><p class="eyebrow">SSVEP SPELLER</p><h2>SSVEP打字</h2><p class="section-subtitle">手动选择候选字符 · SSVEP 确认 / 拒绝</p></div><span class="source-badge" :class="{ok:pyStreaming}">{{pyStreaming?'实时 EEG':'等待采集'}}</span></div>
+            <div class="experiment-grid"><article class="card"><div class="card-head"><h2>输入文本</h2><span class="mode-chip">双频视觉确认</span></div>
+              <textarea class="experiment-textarea" :value="typingText" readonly aria-label="当前已确认输入的文本" placeholder="通过 SSVEP 确认后在此显示字符"></textarea>
+              <p class="gaze-instructions">开启摄像头后，面向屏幕、保持头部稳定。点击“注视校准”，只用眼睛跟随黄色圆点；每点约 2 秒自动采样，无需点击。18 点采样后另做 5 点检查，通过后注视字母选择，再由 SSVEP 确认。</p><div class="gaze-toolbar"><button class="secondary-btn" :disabled="gazeBusy || gazeRunning || ssvepStimulusOpen" @click="gazeStart">开启摄像头</button><button class="secondary-btn" :disabled="!gazeRunning || gazePhase!=='idle'" @click="gazeBeginCalibration">注视校准</button><button class="secondary-btn" :disabled="!gazeRunning && !gazeApproved" @click="gazeExit">关闭摄像头 / 退出</button><label><input type="checkbox" v-model="gazeAutoStimulus" />自动打开确认</label><span role="status">{{gazeMessage}}</span><span v-if="gazeErrorPx!==null">误差 {{gazeErrorPx}} px</span></div>
+              <div class="typing-keyboard" :class="{'gaze-layout':gazeRunning||gazeResume||gazeApproved}" aria-label="标准 QWERTY 键盘"><div class="typing-key-row" v-for="(row,r) in typingKeyRows" :key="r" :class="'key-row-'+r"><button v-for="key in row" :key="key" type="button" :data-key="key" :class="{selected:typingSelected===key,'gaze-hover':gazeHover===key,'wide-key':key.length>1}" :disabled="typingBusy||ssvepBusy||gazePhase!=='idle'" @click="typingSelect(key)">{{key}}</button></div></div>
+              <div class="button-row"><button class="primary-btn" :disabled="!typingCanStimulate" @click="typingOpenStimulus">打开 SSVEP 被试屏</button><button class="secondary-btn" :disabled="!typingCanApply" @click="typingApplyPrediction">读取本次判定</button><button class="ghost-btn" :disabled="typingBusy" @click="typingExport">导出文本</button></div>
+              <p class="attention-status" role="status">{{typingMessage}}</p>
+            </article><article class="card"><div class="card-head"><h2>识别与刺激设置</h2><button class="quiet-link" :disabled="ssvepBusy||typingBusy" @click="openParadigm('ssvep')">校准设置 →</button></div>
+               <div class="form-grid"><label>枕区通道<input v-model="ssvepChannels" :disabled="ssvepStimulusOpen || ssvepBusy" /></label><label>确认 / 拒绝频率 Hz<input v-model="ssvepFreqsInput" :disabled="ssvepStimulusOpen || ssvepBusy" /></label><label>识别时间窗 / 秒<input v-model.number="ssvepWindowTime" type="number" min="0.5" max="5" step="0.5" :disabled="ssvepStimulusOpen || ssvepBusy" /></label><label>解码算法<select v-model="ssvepDecoder" :disabled="ssvepStimulusOpen || ssvepBusy"><option value="adaptive">个体校准</option><option value="fbcca">频率匹配</option></select></label></div>
+               <div class="experiment-decision"><span>当前候选</span><strong>{{typingSelected||'—'}}</strong><span>最近解码</span><strong>{{typingSnapshot?.label||'尚无有效结果'}}</strong><span>校准 A {{ssvepCalibrationCounts.A}} · B {{ssvepCalibrationCounts.B}}</span></div>
+               
+            </article></div>
+          </div>
+          <article class="card integrated-task" v-if="['emotion','humanoid'].includes(paradigmPage)">
+            <nav class="subnav"><button :class="{active:taskMode==='collection'}" :disabled="taskBusy||taskRunning||!!collectionActive||collectionStarting" @click="taskMode='collection'">范式采集</button><button :class="{active:taskMode==='prediction'}" :disabled="taskRunning||!!collectionActive||collectionStarting" @click="taskMode='prediction'">模型识别</button></nav>
+            <robot-paradigms ref="robotCollector" v-if="taskIsRobot" v-show="taskMode==='collection'"><template #mi>          <div class="mi-workflow">
             <nav class="subnav workflow-tabs" aria-label="运动想象流程"><button v-for="page in [{id:'calibration',title:'① 采集'},{id:'review',title:'② 数据审核'},{id:'model',title:'③ 模型训练'},{id:'online',title:'④ 在线识别'}]" :key="page.id" :class="{active:miPage === page.id}" :disabled="miWB.active && page.id !== 'calibration'" @click="miChangePage(page.id)">{{ page.title }}</button></nav>
             <article v-show="miPage === 'calibration'" class="card mi-workbench">
-              <div class="card-head"><div><h2>运动想象采集</h2><p class="section-subtitle">左手 · 右手 · 静息</p></div><span class="mi-badge">{{ miWB.active ? (miWB.paused ? '已暂停' : '采集中') : miSession ? '已保存' : '待开始' }}</span></div>
-              <div class="session-basics form-grid"><label>受试者编号<input v-model="miConfig.subject" :disabled="miWB.active" placeholder="P001" /></label><label>区块数<input v-model.number="miConfig.blocks" :disabled="miWB.active" type="number" min="3" max="12" /></label><label>每区块每类试次<input v-model.number="miConfig.perClass" :disabled="miWB.active" type="number" min="3" max="20" /></label></div>
+              <div class="card-head"><div><h2>运动想象采集</h2><p class="section-subtitle">{{ miClasses.map(c=>miClassNames[c]).join(' · ') }}</p></div><span class="mi-badge">{{ miWB.active ? (miWB.paused ? '已暂停' : '采集中') : miSession ? '已保存' : '待开始' }}</span></div>
+              <div class="mi-calibration-layout"><aside class="mi-settings-rail"><div class="session-basics form-grid"><label>模型<select v-model="miConfig.engine" :disabled="miWB.active||miBusy||miWB.job?.state==='running'" @change="miEngineChanged"><option value="nine">MI-Nine · 九通道四分类</option><option value="atcnet">ATCNet · 22 通道三分类</option><option value="v26">V26 · Motor-32（旧模型）</option><option value="local_lda">个体 LDA</option></select></label><label>受试者编号<input v-model="miConfig.subject" :disabled="miWB.active" placeholder="P001" /></label><label>区块数<input v-model.number="miConfig.blocks" :disabled="miWB.active" type="number" min="3" max="12" /></label><label>每区块每类试次<input v-model.number="miConfig.perClass" :disabled="miWB.active" type="number" min="3" max="20" /></label></div>
               <div class="session-summary"><span>{{ miPlanCount }} 试次</span><span>约 {{ miEstimatedMinutes }} 分钟</span><span>任务 {{ miConfig.durations.imagery }} 秒</span><span>休息 {{ miConfig.durations.rest }} 秒</span><span class="mode-chip">{{ isReplayDevice ? '离线回放' : '实时采集' }}</span></div>
-              <details class="session-advanced"><summary>采集设置</summary><div class="form-grid"><label>任务时长 / 秒<input v-model.number="miConfig.durations.imagery" :disabled="miWB.active" type="number" min="2" max="15" step="0.5" /></label><label>休息时长 / 秒<input v-model.number="miConfig.durations.rest" :disabled="miWB.active" type="number" min="0.5" max="15" step="0.5" /></label><label>区块休息 / 秒<input v-model.number="miConfig.blockRest" :disabled="miWB.active" type="number" min="5" max="120" /></label><label>分析通道<input v-model="miConfig.channels" :disabled="miWB.active" /></label><label>峰峰值上限 / µV<input v-model.number="miConfig.ptpLimit" :disabled="miWB.active" type="number" min="20" max="5000" /></label><label>休息浮动 / 秒<input v-model.number="miConfig.itiJitter" :disabled="miWB.active" type="number" min="0" max="5" step="0.5" /></label></div><label class="mi-confirm"><input v-model="miGuidanceAnimated" type="checkbox" :disabled="miWB.active" />握拳动画</label></details>
-              <details class="session-advanced"><summary>任务练习</summary><div class="button-row"><button v-for="c in miClasses" :key="c" class="secondary-btn" :disabled="miWB.active" @click="miStartPractice(c)">{{ miClassNames[c] }}</button><button class="ghost-btn" :disabled="miWB.active" @click="miPractice=false;miDisplayPhase='idle'">结束练习</button></div></details>
+              <details class="session-advanced"><summary>采集设置</summary><div class="form-grid"><label>任务时长 / 秒<input v-model.number="miConfig.durations.imagery" :readonly="miConfig.engine!=='local_lda'" :disabled="miWB.active" type="number" min="2" max="15" step="0.5" /></label><label>休息时长 / 秒<input v-model.number="miConfig.durations.rest" :readonly="miConfig.engine!=='local_lda'" :disabled="miWB.active" type="number" min="0.5" max="15" step="0.5" /></label><label>区块休息 / 秒<input v-model.number="miConfig.blockRest" :disabled="miWB.active" type="number" min="5" max="120" /></label><label>分析通道<input v-model="miConfig.channels" :readonly="miConfig.engine!=='local_lda'" :disabled="miWB.active" /></label><label>峰峰值上限 / µV<input v-model.number="miConfig.ptpLimit" :disabled="miWB.active" type="number" min="20" max="5000" /></label><label>休息浮动 / 秒<input v-model.number="miConfig.itiJitter" :disabled="miWB.active" type="number" min="0" max="5" step="0.5" /></label></div><label v-if="miConfig.engine==='local_lda'" class="mi-confirm"><input v-model="miGuidanceAnimated" type="checkbox" :disabled="miWB.active" />握拳动画</label></details>
+              <p class="model-contract">{{miEngineGuide}}</p><p v-if="pyStreaming && miMissingChannels.length" class="mi-error">当前模型缺少电极：{{miMissingChannels.join('、')}}。请调整实际通道映射后使用。</p><details class="session-advanced"><summary>任务练习</summary><p class="section-subtitle">{{miEngineGuide}} 练习不写入正式试次。</p><div class="button-row"><button v-for="c in miClasses" :key="c" class="secondary-btn" :disabled="miWB.active" @click="miStartPractice(c)">{{ miClassNames[c] }}</button><button class="ghost-btn" :disabled="miWB.active" @click="miPractice=false;miDisplayPhase='idle'">结束练习</button></div></details>
               <div class="session-toolbar"><label class="mi-confirm"><input v-model="miChecklist" type="checkbox" :disabled="miWB.active" />受试者已就绪</label><div class="button-row"><button class="primary-btn" :disabled="!hasBridge || !miWB.eegFresh || !pyStreaming || !miChecklist || miWB.active || miBusy" @click="miStart(false)">开始采集</button><button v-if="miWB.active" class="secondary-btn" :disabled="miBusy" @click="miWB.paused ? miResume() : miPause()">{{ miWB.paused ? '继续' : '暂停' }}</button><button v-if="miWB.active" class="danger-btn" :disabled="miBusy" @click="miStop">结束采集</button><button class="secondary-btn" @click="miFullscreen">被试全屏</button></div></div>
               <p v-if="!pyStreaming" class="inline-state">脑电未采集 <button class="ghost-btn" @click="prepareEeg">设备准备</button></p><p v-if="miError" class="mi-error" role="alert">{{ miError }}</p>
               <div class="phase-strip" v-if="miWB.active"><strong>{{ miPhaseNames[miDisplayPhase] }}</strong><span>{{ miCountdown.toFixed(1) }} 秒</span><span v-if="miWB.current">区块 {{ miWB.current.block + 1 }} / {{ miSession.config.blocks }}</span></div>
-              <div class="mi-live-grid">
+              </aside><div class="mi-live-grid mi-live-stacked">
               <Teleport to="body" :disabled="!miParticipantExpanded">
-              <div id="mi-participant" class="mi-participant" :class="{ 'mi-practice': miPractice, 'participant-expanded': miParticipantExpanded }" :role="miParticipantExpanded ? 'dialog' : undefined" :aria-modal="miParticipantExpanded || undefined" aria-label="被试屏">
+              <div id="mi-participant" class="mi-participant stimulus-stage" :class="{ 'mi-practice': miPractice, 'participant-expanded': miParticipantExpanded }" :role="miParticipantExpanded ? 'dialog' : undefined" :aria-modal="miParticipantExpanded || undefined" aria-label="被试屏">
                 <div v-if="miParticipantExpanded" class="participant-controls"><button v-if="miWB.active" class="secondary-btn" :disabled="miBusy" @click="miWB.paused ? miResume() : miPause()">{{ miWB.paused ? '恢复' : '暂停' }}</button><button id="mi-exit-fullscreen" class="secondary-btn" :disabled="miFullscreenBusy" @click="miExitFullscreen">退出全屏</button></div>
-                <div class="mi-clean-stage">
+                <div class="mi-clean-stage"><span v-if="miPractice" class="mi-practice-caption">练习 · {{miPhaseNames[miDisplayPhase]}} · {{miCountdown.toFixed(1)}} 秒</span>
                   <div class="mi-task-label">{{ miParticipantTitle }}</div>
                   <div class="mi-fixation" aria-label="中央注视十字">{{ miDisplayPhase === 'preparing' ? Math.ceil(miCountdown) : '+' }}</div>
-                  <div class="mi-task-visual">
-                    <svg v-if="miParticipantTaskVisible && ['left','right'].includes(miParticipantLabel)" viewBox="0 0 150 160" :aria-label="miClassNames[miParticipantLabel] + '握拳引导'">
-                      <g :transform="miParticipantLabel === 'left' ? 'translate(150 0) scale(-1 1)' : undefined">
-                        <path d="M58 139 L48 103 Q20 83 27 72 Q31 65 47 80 L47 30 Q47 18 57 21 L59 60 L62 14 Q64 4 73 12 L75 61 L81 21 Q88 11 94 23 L91 70 L99 44 Q107 35 114 47 L109 99 Q107 127 92 139 Z"><animate v-if="miHandMoving" attributeName="d" dur="2s" repeatCount="indefinite" values="M58 139 L48 103 Q20 83 27 72 Q31 65 47 80 L47 30 Q47 18 57 21 L59 60 L62 14 Q64 4 73 12 L75 61 L81 21 Q88 11 94 23 L91 70 L99 44 Q107 35 114 47 L109 99 Q107 127 92 139 Z;M58 139 L48 103 Q20 89 30 77 Q36 72 47 85 L47 70 Q47 56 57 57 L59 83 L62 60 Q64 49 73 56 L75 83 L81 64 Q88 55 94 65 L91 86 L99 73 Q107 66 114 77 L109 105 Q107 127 92 139 Z;M58 139 L48 103 Q20 89 30 77 Q36 72 47 85 L47 70 Q47 56 57 57 L59 83 L62 60 Q64 49 73 56 L75 83 L81 64 Q88 55 94 65 L91 86 L99 73 Q107 66 114 77 L109 105 Q107 127 92 139 Z;M58 139 L48 103 Q20 83 27 72 Q31 65 47 80 L47 30 Q47 18 57 21 L59 60 L62 14 Q64 4 73 12 L75 61 L81 21 Q88 11 94 23 L91 70 L99 44 Q107 35 114 47 L109 99 Q107 127 92 139 Z" keyTimes="0;0.4;0.65;1" /></path>
-                      </g>
-                    </svg>
-                    <svg v-else-if="miParticipantTaskVisible && miParticipantLabel === 'rest'" viewBox="0 0 150 160" aria-label="静息"><circle cx="75" cy="85" r="34" fill="none" stroke="#a5c8bb" stroke-width="3" /></svg>
-                  </div>
+                  <div class="mi-eegmmidb-target" v-if="miParticipantTaskVisible && miParticipantLabel!=='rest'" :class="'target-'+miParticipantLabel" :aria-label="miParticipantTitle"></div>
                 </div>
               </div>
               </Teleport>
@@ -462,7 +525,7 @@
               </div>
 
               </div>
-              <div class="mi-counts"><div v-for="c in miClasses" :key="c"><span>{{ miClassNames[c] }}</span><strong>{{ miWB.counts[c] || 0 }}</strong><small>有效试次</small></div><div><span>待采集</span><strong>{{ miWB.remaining || 0 }}</strong><small>试次</small></div></div>
+              </div><div class="mi-counts" :style="{gridTemplateColumns: `repeat(${miClasses.length+1}, minmax(0,1fr))`}"><div v-for="c in miClasses" :key="c"><span>{{ miClassNames[c] }}</span><strong>{{ miWB.counts[c] || 0 }}</strong><small>有效试次</small></div><div><span>待采集</span><strong>{{ miWB.remaining || 0 }}</strong><small>试次</small></div></div>
               <div class="step-footer" v-if="miSession && !miWB.active"><span>采集已保存</span><button class="primary-btn" @click="miChangePage('review')">下一步：数据审核 →</button></div>
             </article>
             <article v-show="miPage === 'review'" class="card mi-review">
@@ -470,21 +533,21 @@
               <div v-if="miSessions.length" class="button-row"><select v-model="miSelectedSession"><option value="">选择采集记录</option><option v-for="item in miSessions" :value="item.id" :key="item.id">{{ item.subject }} · {{ item.id }}{{ item.compatible === false ? ' · 旧版' : '' }}</option></select><button class="secondary-btn" :disabled="!miSelectedSession" @click="miLoadSession">打开记录</button></div>
               <p v-if="!miSession" class="empty-text">暂无采集数据</p><p v-else class="section-subtitle">{{ miSession.config.subject }} · {{ miTrials.length }} 试次</p><p v-if="miError" class="mi-error" role="alert">{{ miError }}</p><p v-if="miWB.exportJob?.state === 'done'" class="mi-status">已导出：{{ miWB.exportJob.filePath }}</p><p v-if="miWB.exportJob?.state === 'error'" class="mi-error">{{ miWB.exportJob.message }}</p>
               <div class="mi-review-grid" v-if="miSession"><div class="mi-table-scroll"><table class="mi-table"><thead><tr><th>区块</th><th>任务</th><th>状态</th><th></th></tr></thead><tbody><tr v-for="t in miTrials" :key="t.id" :class="{'mi-rejected':!t.accepted}"><td>{{ t.block+1 }}</td><td>{{ miClassNames[t.label] || '旧版任务' }}</td><td>{{ t.accepted ? '保留' : '排除' }}<small>{{ t.quality.reasons.join('；') }}</small></td><td><button class="ghost-btn" @click="miInspect(t)">查看</button></td></tr></tbody></table></div><div class="mi-review-detail"><template v-if="miReviewTrial"><h3>{{ miClassNames[miReviewTrial.label] || '旧版任务' }} · 区块 {{ miReviewTrial.block+1 }}</h3><div class="mi-monitor-controls"><label>显示滤波<select v-model="miReviewFilter" @change="miInspect(miReviewTrial)"><option value="0.5-40">0.5–40 Hz</option><option value="8-30">8–30 Hz</option><option value="raw">原始</option></select></label><label>工频陷波<select v-model.number="miReviewNotch" @change="miInspect(miReviewTrial)"><option :value="50">50 Hz</option><option :value="60">60 Hz</option><option :value="0">关闭</option></select></label><label><input type="checkbox" v-model="miReviewAuto" @change="miInspect(miReviewTrial)" />自动量程</label><label>量程<select v-model.number="miReviewUv" @change="miReviewAuto=false;miRenderReview()"><option v-for="uv in [25,50,100,200,500,1000,5000,10000,50000,100000,500000,1000000]" :value="uv">±{{uv}} µV</option></select></label></div><canvas v-if="miReviewBuffer" id="mi-review-waveform" class="mi-waveform"></canvas><label>备注<input v-model="miReviewReason" /></label><div class="button-row"><button class="danger-btn" :disabled="miBusy" @click="miReview(false)">排除</button><button class="secondary-btn" :disabled="!miReviewTrial.quality.valid || miBusy" @click="miReview(true)">保留</button></div></template><p v-else class="empty-text">选择试次查看波形</p></div></div>
-              <div class="step-footer"><button class="ghost-btn" @click="miChangePage('calibration')">← 返回采集</button><button class="primary-btn" :disabled="!miSession || miSession.classes?.length !== 3" @click="miChangePage('model')">下一步：模型训练 →</button></div>
+              <div class="step-footer"><button class="ghost-btn" @click="miChangePage('calibration')">← 返回采集</button><button class="primary-btn" :disabled="!miSession || ![3,4].includes(miSession.classes?.length)" @click="miChangePage('model')">下一步：模型训练 →</button></div>
             </article>
             <article v-show="miPage === 'model'" class="card mi-model">
-              <div class="card-head"><h2>模型训练</h2><span class="mi-badge">{{ miWB.job?.state === 'running' ? '训练中' : miModelPassed ? '模型已就绪' : miReport ? '需补采' : '待训练' }}</span></div>
+              <div class="card-head"><h2>模型适配与验证</h2><span class="mi-badge">{{ miWB.job?.state === 'running' ? '训练中' : miModelPassed ? '模型已就绪' : miReport ? '需补采' : '待训练' }}</span></div>
               <p v-if="!miSession" class="empty-text">暂无采集数据</p>
-              <div v-else class="model-summary"><strong>{{ miSession.config.subject }}</strong><span>左手 · 右手 · 静息</span><span>{{ miTrials.filter(t => t.accepted).length }} 有效试次</span></div>
-              <table v-if="miTrainingNeeds.length" class="mi-table"><thead><tr><th>待补采任务</th><th>训练试次 / 至少 30</th><th>验证试次 / 至少 10</th></tr></thead><tbody><tr v-for="item in miTrainingNeeds" :key="item.label"><td>{{ miClassNames[item.label] }}</td><td>{{ item.train }}</td><td>{{ item.test }}</td></tr></tbody></table>
+              <div v-else class="model-summary"><strong>{{ miSession.config.subject }}</strong><span>{{ miClasses.map(c=>miClassNames[c]).join(' · ') }}</span><span>{{ miTrials.filter(t => t.accepted).length }} 有效试次</span></div>
+              <table v-if="miTrainingNeeds.length" class="mi-table"><thead><tr><th>待补采任务</th><th>{{ miSession?.config.engine==='v26'?'适配试次 / 至少 5':'训练试次 / 至少 30' }}</th><th>{{ miSession?.config.engine==='v26'?'验证试次 / 至少 5':'验证试次 / 至少 10' }}</th></tr></thead><tbody><tr v-for="item in miTrainingNeeds" :key="item.label"><td>{{ miClassNames[item.label] }}</td><td>{{ item.train }}</td><td>{{ item.test }}</td></tr></tbody></table>
               <p v-if="miWB.job?.state === 'error'" class="mi-error" role="alert">{{ miWB.job.message }}</p><p v-if="miError" class="mi-error" role="alert">{{ miError }}</p>
               <div v-if="miReport" class="mi-validation"><div class="mi-metrics"><strong>验证准确率 {{ miPercent(miReport.accuracy) }}</strong><strong>宏平均 F1 {{ miPercent(miReport.macroF1) }}</strong><span v-for="(value,i) in miReport.recall" :key="i">{{ miClassNames[miReport.classes[i]] }}召回 {{ miPercent(value) }}</span></div><details class="session-advanced"><summary>分类详情</summary><table class="mi-table mi-confusion"><caption>行：任务 · 列：预测</caption><thead><tr><th></th><th v-for="c in miReport.classes" :key="c">{{ miClassNames[c] }}</th></tr></thead><tbody><tr v-for="(row,i) in miReport.confusion" :key="i"><th>{{ miClassNames[miReport.classes[i]] }}</th><td v-for="(n,j) in row" :key="j">{{ n }}</td></tr></tbody></table></details></div>
-              <div class="step-footer"><button class="ghost-btn" @click="miChangePage('review')">← 返回审核</button><div class="button-row"><button v-if="!miTrainReady && miSession" class="secondary-btn" :disabled="miBusy" @click="miSupplement">补采数据</button><button class="primary-btn" :disabled="!miTrainReady || miWB.job?.state === 'running' || miBusy" @click="miTrainModel">{{ miWB.job?.state === 'running' ? '训练中…' : miReport ? '重新训练' : '训练模型' }}</button><button class="primary-btn" :disabled="!miModelPassed" @click="miOpenOnline">下一步：在线识别 →</button></div></div>
+              <label class="model-name-field">保存模型名称<input v-model="miModelName" maxlength="80" :disabled="miBusy||miWB.job?.state==='running'" placeholder="例如：P001 · 九通道 · 第一次校准" /></label><div class="step-footer"><button class="ghost-btn" @click="miChangePage('review')">← 返回审核</button><div class="button-row"><button v-if="!miTrainReady && miSession" class="secondary-btn" :disabled="miBusy" @click="miSupplement">补采数据</button><button class="primary-btn" :disabled="!miTrainReady || miWB.job?.state === 'running' || miBusy" @click="miTrainModel">{{ miWB.job?.state === 'running' ? '训练中…' : miReport ? '重新适配' : '适配模型' }}</button><button class="primary-btn" :disabled="!miModelPassed" @click="miOpenOnline">下一步：在线识别 →</button></div></div>
             </article>
             <article v-show="miPage === 'online'" class="card decoding-console">
-              <div class="card-head"><h2>在线识别</h2><span class="mi-badge">{{ miOnline ? '识别中' : miModelPassed ? '已就绪' : '待选择模型' }}</span></div>
+              <div class="card-head"><h2>在线识别</h2><select v-model="miConfig.engine" :disabled="miOnline||miBusy||miWB.active||miWB.job?.state==='running'" @change="miEngineChanged" aria-label="选择在线模型"><option value="nine">MI-Nine · 九通道四分类</option><option value="atcnet">ATCNet · 22 通道三分类</option><option value="v26">V26 · Motor-32</option><option value="local_lda">个体 LDA</option></select><button v-if="miConfig.engine!=='local_lda'" class="secondary-btn" :disabled="miWB.active || miWB.job?.state==='running' || !pyStreaming || miOnline" @click="miPrepareV26">{{miConfig.engine==='atcnet'?'加载 ATCNet 预训练':miEngineLabel+' · 70 秒预热'}}</button><span class="mi-badge">{{ miOnline ? '识别中' : miModelPassed ? '已就绪' : '待选择模型' }}</span></div>
               <div class="model-summary"><strong>{{ miLoadedModelName }}</strong><span v-if="miWB.model">{{ miWB.model.channels.join(' · ') }}</span><span class="mode-chip">{{ isReplayDevice ? '离线回放' : '实时采集' }}</span></div>
-              <details class="session-advanced"><summary>已保存模型</summary><div class="button-row"><select v-model="miSelectedModel" :disabled="miOnline"><option value="">选择模型</option><option v-for="m in miSavedModels" :key="m.id" :value="m.id">{{ m.subject }} · {{ new Date(m.createdAt).toLocaleString() }}</option></select><button class="secondary-btn" :disabled="!miSelectedModel || miOnline || miBusy" @click="miSelectModel">使用模型</button><button class="ghost-btn" @click="miListModels">刷新</button></div></details>
+              <p v-if="miWB.job?.state==='running' || miWB.job?.state==='error'" role="status">{{miWB.job.message}}</p><details class="session-advanced"><summary>已保存模型</summary><div class="button-row"><select v-model="miSelectedModel" :disabled="miOnline"><option value="">选择模型</option><option v-for="m in miSavedModels" :key="m.id" :value="m.id">{{ m.name || m.subject }} · {{ new Date(m.createdAt).toLocaleString() }}</option></select><button class="secondary-btn" :disabled="!miSelectedModel || miOnline || miBusy" @click="miSelectModel">使用模型</button><button class="ghost-btn" @click="miListModels">刷新</button><input v-model="miRenameName" maxlength="80" placeholder="新的模型名称" :disabled="miOnline||miBusy" /><button class="quiet-link" :disabled="!miSelectedModel||!miRenameName.trim()||miOnline||miBusy" @click="miRenameModel">重命名</button></div></details>
               <div class="decoding-main"><strong>{{ miOnline ? miLiveLabel : '待开始' }}</strong><span v-if="miPredictionAt">{{ miPredictionAt }}</span></div>
               <div class="score-grid" v-if="miPrediction && miOnline"><div v-for="(score,i) in miPrediction.scores" :key="i"><span>{{ miClassNames[miPrediction.classes[i]] }}</span><meter min="0" max="1" :value="score"></meter><b>{{ miPercent(score) }}</b></div></div>
               <p v-if="miError" class="mi-error" role="alert">{{ miError }}</p>
@@ -493,6 +556,40 @@
               <details v-if="miOnlineHistory.length" class="session-advanced"><summary>最近记录</summary><div class="prediction-history"><span v-for="(h,i) in miOnlineHistory" :key="i">{{ h.at }} · {{ miClassNames[h.label] || h.label }}</span></div></details>
             </article>
           </div>
+</template></robot-paradigms>
+            <affect-cognition-collection v-if="paradigmPage==='emotion' && taskMode==='collection'" kind="emotion" ref="emotionCollector"></affect-cognition-collection>
+            <div v-else-if="taskMode==='prediction'"><div class="button-row"><button class="secondary-btn" :disabled="!pyStreaming||taskBusy||taskBaselineBusy" @click="taskCheckBaseline">检查基线</button><span>{{taskBaselineAt?'基线信号已确认':'等待基线检查'}}</span><button v-if="taskIsRobot" class="secondary-btn" @click="openParadigm('mi');miChangePage('online')">MI 个体校准与模型</button><label v-else>分析窗 / 秒<input v-model.number="taskWindowSeconds" type="number" :min="remoteTaskType==='EEG_IMAGE'?1:2" max="60" /></label><button class="primary-btn" :disabled="!taskCanPredict" @click="taskPredict">{{taskBusy?'识别中…':'识别当前脑电'}}</button></div><p class="section-subtitle">{{taskIsRobot?'指令预览使用当前 MI 模型；实际执行需连接机器人控制接口。':'使用当前设备的连续脑电；基线检查不改变预训练模型参数。'}}</p><section v-if="taskResult" class="card"><h3>{{taskResultText}}</h3><img v-if="taskResultImage" :src="taskResultImage" alt="脑电重建图像" style="max-width:100%;max-height:320px" /><div v-for="score in taskResultScores" :key="score.label">{{score.label}} · {{(score.value*100).toFixed(1)}}%</div></section></div>
+            <p v-if="taskError" class="mi-error" role="alert">{{taskError}}</p>
+          </article>
+          <article class="card" v-if="['eeg-text','eeg-image'].includes(paradigmPage) && taskMode==='prediction'">
+            <div class="card-head"><h2>{{isImage32?'实时脑电图像匹配':'模型识别'}}</h2></div>
+            <div class="button-row">
+              <button class="secondary-btn" :disabled="!pyStreaming||taskBusy||taskBaselineBusy" @click="taskCheckBaseline">检查基线</button>
+              <span v-if="paradigmPage==='eeg-image'">分析窗 1 秒</span>
+              <label v-else>分析窗 / 秒<input v-model.number="taskWindowSeconds" type="number" min="2" max="60" /></label>
+              <button class="primary-btn" :disabled="!taskCanPredict" @click="taskPredict">{{taskBusy?'采集或推理中…':isImage32?'截取实时脑电并匹配':'识别当前脑电'}}</button>
+              <button v-if="isImage32" class="secondary-btn" :disabled="taskBusy||!!collectionActive" @click="taskImageSample">测试服务内置样例</button>
+            </div>
+            <p v-if="isImage32" class="section-subtitle">从固定 200 图中返回候选。现场预处理与新被试表现待验证。</p>
+            <p v-if="taskError" class="mi-error" role="alert">{{taskError}}</p>
+            <section v-if="taskResult" class="card">
+              <h3>{{taskResultText}}</h3>
+              <img v-if="taskResultImage" :src="taskResultImage" alt="模型输出图片" @error="imageDisplayFailed=true" style="max-width:100%;max-height:430px;object-fit:contain" />
+              <p v-if="imageDisplayFailed" class="mi-error">候选已返回，图片资源加载失败，请检查官网图片地址。</p>
+              <p v-if="isImage32 && taskResult.imageWindow">截取样本 {{taskResult.imageWindow.sampleStart}}–{{taskResult.imageWindow.sampleEnd}} · {{taskResult.imageWindow.rawSamplingRate}} Hz</p>
+              <p v-if="isImage32 && taskResult.imageWindow?.channelSubstitution" class="section-subtitle">AFz 缺失，本次使用 {{taskResult.imageWindow.channelSubstitution.source}} 信号代入 AFz 输入位置。</p>
+              <div v-for="score in taskResultScores" :key="score.label">{{score.label}} · {{(score.value*100).toFixed(1)}}%</div>
+            </section>
+          </article>
+          <section v-if="paradigmPage==='attention'"><nav class="subnav"><button :class="{active:attentionPanel==='feedback'}" :disabled="!!collectionActive||collectionStarting" @click="attentionPanel='feedback'">专注力反馈</button><button :class="{active:attentionPanel==='cognition'}" :disabled="!!collectionActive||collectionStarting" @click="attentionPanel='cognition'">认知采集</button></nav><affect-cognition-collection v-if="attentionPanel==='cognition'" kind="nback" ref="cognitiveCollector"></affect-cognition-collection></section>
+          <div v-show="paradigmPage === 'attention' && attentionPanel==='feedback'" class="attention-workflow">
+            <div class="page-heading"><div><p class="eyebrow">EEG NEUROFEEDBACK</p><h2>专注力任务</h2><p class="section-subtitle">专注力螺旋丸 · 实时脑电反馈</p></div><span class="source-badge" :class="{ok:pyStreaming}">{{pyStreaming ? attentionDataSource : '等待采集'}}</span></div>
+            <div class="attention-grid">
+              <article class="card attention-visual"><div class="card-head"><div><h2>专注力螺旋丸</h2><p>反馈越强，粒子能量越强</p></div><span class="mode-chip">3D 粒子</span></div><div class="attention-canvas"><iframe v-if="activeTab === 'paradigm' && paradigmPage === 'attention' && attentionPanel==='feedback' && !ssvepStimulusOpen" ref="attentionRasengan" title="专注力螺旋丸" src="./attention-rasengan.html?embed=1" @load="attentionAnimationLoaded"></iframe><div class="attention-percent">{{attentionScore===null?'--':attentionScore+'%'}}</div></div></article>
+              <article class="card attention-control"><div class="card-head"><h2>专注度控制</h2><span class="mode-chip">{{attentionState}}</span></div><div class="attention-reading"><strong>{{attentionScore===null?'--':attentionScore}}</strong><span>{{attentionEngine==='v1'?'V1 相对心算得分 / 100':'个体相对专注指数 / 100'}}</span></div><div class="attention-meter"><div :style="{width:(attentionScore??0)+'%'}"></div></div><div class="attention-actions"><label>反馈方式 <select v-model="attentionEngine" :disabled="attentionRunning"><option value="v1">V1 单通道训练模型</option><option value="relative">个体频谱校准</option></select></label><label v-if="attentionEngine==='v1'">EEG 通道 <select v-model="attentionChannel" :disabled="attentionRunning"><option value="">请选择实际通道</option><option v-for="label in attentionChannelChoices" :key="label" :value="label">{{label}}</option></select></label><button v-if="attentionEngine==='v1'" class="primary-btn" :disabled="!pyStreaming||attentionRunning||!attentionChannel" @click="attentionStartPhase('online')">开始模型反馈</button><button v-if="attentionEngine==='relative'" class="secondary-btn" :disabled="!pyStreaming || attentionRunning" @click="attentionStartPhase('relax')">① 放松基线</button><button v-if="attentionEngine==='relative'" class="secondary-btn" :disabled="!pyStreaming || attentionRunning || attentionRelaxed===null" @click="attentionStartPhase('focus')">② 专注校准</button><button v-if="attentionEngine==='relative'" class="primary-btn" :disabled="!pyStreaming || attentionRunning || attentionRelaxed===null || attentionTasked===null || attentionTasked-attentionRelaxed<0.08" @click="attentionStartPhase('online')">③ 开始实时反馈</button><button class="ghost-btn" :disabled="!attentionRunning&&collectionActive?.task!=='attention'" @click="attentionStop">停止</button></div><p class="attention-status" role="status">{{attentionMessage}}</p><p class="attention-caption">V1 使用单通道原始脑电，区分睁眼静息与心算；其他设备与电极位置需验证。个体频谱模式需先完成放松与专注校准。</p></article>
+            </div>
+            <article class="card attention-channels"><div class="card-head"><h2>脑电通道展示数据</h2><span>每秒更新 · 4 秒分析窗口</span></div><div class="attention-metrics"><div><span>有效通道</span><strong>{{attentionFeatures?.ok?attentionFeatures.channels:'--'}}</strong></div><div><span>Theta 4–7 Hz</span><strong>{{attentionFeatures?.ok?attentionFeatures.proportions.theta+'%':'--'}}</strong></div><div><span>Alpha 8–12 Hz</span><strong>{{attentionFeatures?.ok?attentionFeatures.proportions.alpha+'%':'--'}}</strong></div><div><span>Beta 13–30 Hz</span><strong>{{attentionFeatures?.ok?attentionFeatures.proportions.beta+'%':'--'}}</strong></div></div></article>
+          </div>
           <div v-if="ssvepStimulusOpen" class="ssvep-stimulus-overlay" tabindex="0" @keydown.esc="closeSsvepStimulus" ref="ssvepStimulusRoot">
             <div class="ssvep-stimulus-header"><strong>{{ ssvepCalibrationLabel ? '注视 ' + ssvepCalibrationLabel : '注视目标' }}{{ ssvepGuided ? ' · '+ssvepGuidedIndex+'/'+ssvepGuidedTotal : '' }}</strong><span>{{ ssvepTimingError || (!ssvepMeasuredFps ? '正在检查显示' : '') }}</span><button @click="closeSsvepStimulus">结束 / Esc</button></div>
             <div class="ssvep-targets"><div class="ssvep-target target-a"><div ref="ssvepTargetA" class="ssvep-flash">A</div><p>A</p></div><div class="ssvep-target target-b"><div ref="ssvepTargetB" class="ssvep-flash">B</div><p>B</p></div></div>
@@ -500,16 +597,16 @@
             <div v-if="ssvepHistoryOpen && ssvepCalibrationLabel" class="ssvep-trial-history"><div v-for="trial in ssvepTrialHistory" :key="trial.id"><span>{{new Date(trial.savedAt).toLocaleTimeString()}} · {{trial.label}}</span><button :disabled="ssvepBusy || ssvepArchiveBusy || ssvepGuided" @click="ssvepExcludeTrial(trial.id)">排除此试次</button></div></div>
           </div>
           <div v-show="paradigmPage === 'ssvep'" class="ssvep-workflow">
-            <nav class="subnav workflow-tabs" aria-label="视觉诱发流程"><button v-for="page in [{id:'setup',title:'① 刺激设置'},{id:'calibration',title:'② 校准'},{id:'online',title:'③ 在线识别'}]" :key="page.id" :class="{active:ssvepPage===page.id}" :disabled="ssvepBusy" @click="ssvepPage=page.id">{{ page.title }}</button></nav>
+            <nav class="subnav workflow-tabs" aria-label="视觉诱发流程"><button v-for="page in [{id:'setup',title:'① 刺激设置'},{id:'calibration',title:'② 校准'},{id:'online',title:'③ 在线识别'}]" :key="page.id" :class="{active:ssvepPage===page.id}" :disabled="ssvepBusy" @click="ssvepPage=page.id">{{ page.title }}</button><button class="quiet-link" style="margin-left:auto" :disabled="ssvepBusy" @click="openParadigm('typing')">返回打字 →</button></nav>
             <article v-show="ssvepPage==='setup'" class="card"><div class="card-head"><h2>刺激设置</h2><span class="mode-chip">{{ isReplayDevice ? '离线回放' : '实时采集' }}</span></div>
               <fieldset class="form-grid" :disabled="ssvepBusy"><label>枕区通道<input v-model="ssvepChannels" /></label><label>目标频率 / Hz<input v-model="ssvepFreqsInput" /></label><label>采集窗口 / 秒<input v-model.number="ssvepWindowTime" type="number" min="0.5" max="5" step="0.5" /></label><label>刷新率<select v-model="ssvepAutoRefresh"><option :value="true">自动检测</option><option :value="false">手动设置</option></select></label><label v-if="!ssvepAutoRefresh">刷新率 / Hz<input v-model.number="ssvepRefreshRate" type="number" min="50" max="240" /></label><label>屏幕可视宽度 / 厘米<input v-model.number="ssvepScreenWidthCm" type="number" min="15" max="200" step="0.1" /></label><label>观看距离 / 厘米<input v-model.number="ssvepViewingDistanceCm" type="number" min="20" max="200" /></label></fieldset>
               <details class="session-advanced"><summary>高级设置</summary><div class="form-grid"><label>目标大小 / 视角度<input v-model.number="ssvepTargetAngle" type="number" min="2" max="10" step="0.5" /></label><label>目标中心间距 / 视角度<input v-model.number="ssvepSeparationAngle" type="number" min="8" max="40" /></label><label>判定分差<input v-model.number="ssvepMinMargin" type="number" min="0" max="1" step="0.05" /></label><label>识别算法<select v-model="ssvepDecoder" :disabled="ssvepBusy || ssvepContinuous"><option value="adaptive">个体校准</option><option value="fbcca">频率匹配</option></select></label><label>最低匹配分数<input v-model.number="ssvepMinScore" type="number" min="0" step="0.05" /></label></div></details>
               <div class="step-footer"><span>目标 {{ ssvepTargetAngle }}° · 中心间距 {{ ssvepSeparationAngle }}°</span><button class="primary-btn" @click="ssvepPage='calibration'">下一步：校准 →</button></div>
             </article>
-            <article v-show="ssvepPage==='calibration'" class="card"><div class="card-head"><h2>校准</h2><button class="ghost-btn" :disabled="!pyStreaming || ssvepBusy" @click="resetSsvepCalibration">新建校准</button></div>
+            <article v-show="ssvepPage==='calibration'" class="card"><div class="card-head"><h2>校准<span v-if="ssvepSessionName"> · {{ssvepSessionName}}</span></h2><button class="ghost-btn" :disabled="!pyStreaming || ssvepBusy" @click="resetSsvepCalibration">新建校准</button></div>
               <div class="button-row"><button class="primary-btn" :disabled="!pyStreaming || ssvepBusy || ssvepGuided" @click="ssvepGuidedCalibration">均衡校准 · A/B 各 8 次</button><label>呈现方式<select v-model="ssvepCalibrationPresentation" :disabled="ssvepBusy"><option value="dual">双目标校准</option><option value="single">单目标信号检查</option></select></label><span>A {{ ssvepCalibrationCounts.A }} · B {{ ssvepCalibrationCounts.B }}</span></div><div class="ssvep-calibration-choices"><button class="calibration-choice" :disabled="!pyStreaming || ssvepBusy" @click="ssvepOpenCalibration('A')"><strong>A</strong><span>{{ parseFreqs(ssvepFreqsInput)[0] }} Hz</span><b>{{ ssvepCalibrationPresentation==='single' ? '检查 A →' : '校准 A →' }}</b></button><button class="calibration-choice" :disabled="!pyStreaming || ssvepBusy" @click="ssvepOpenCalibration('B')"><strong>B</strong><span>{{ parseFreqs(ssvepFreqsInput)[1] }} Hz</span><b>{{ ssvepCalibrationPresentation==='single' ? '检查 B →' : '校准 B →' }}</b></button></div>
               <p v-if="ssvepArchiveMessage" class="inline-state">{{ ssvepArchiveMessage }}</p>
-              <details class="session-advanced" @toggle="listSsvepCalibrations"><summary>已保存校准</summary><div class="button-row"><select v-model="ssvepSelectedArchive"><option value="">选择校准</option><option v-for="item in ssvepArchives" :key="item.id" :value="item.id">{{ item.id }} · A {{ item.counts.A }} / B {{ item.counts.B }}</option></select><button class="secondary-btn" :disabled="!ssvepSelectedArchive || !pyStreaming || ssvepArchiveBusy" @click="restoreSsvepCalibration">使用校准</button><button class="secondary-btn" :disabled="(!ssvepSelectedArchive && !ssvepLastSavedArchive) || ssvepBusy || ssvepContinuous || ssvepArchiveBusy" @click="ssvepExportCalibration">导出记录</button></div><p v-if="ssvepExportMessage" class="inline-state">{{ssvepExportMessage}}</p></details>
+              <details class="session-advanced" @toggle="listSsvepCalibrations"><summary>已保存校准</summary><div class="button-row"><select v-model="ssvepSelectedArchive"><option value="">选择校准</option><option v-for="item in ssvepArchives" :key="item.id" :value="item.id">{{ item.name }} · A {{ item.counts.A }} / B {{ item.counts.B }}</option></select><button class="secondary-btn" :disabled="!ssvepSelectedArchive || !pyStreaming || ssvepArchiveBusy" @click="restoreSsvepCalibration">使用校准</button><button class="secondary-btn" :disabled="(!ssvepSelectedArchive && !ssvepLastSavedArchive) || ssvepBusy || ssvepContinuous || ssvepArchiveBusy" @click="ssvepExportCalibration">导出记录</button></div><div class="button-row"><input v-model="ssvepArchiveRename" maxlength="80" placeholder="新的校准名称" /><button class="quiet-link" :disabled="!ssvepSelectedArchive||!ssvepArchiveRename.trim()||ssvepArchiveBusy||ssvepBusy" @click="ssvepRenameArchive">重命名</button></div><p v-if="ssvepExportMessage" class="inline-state">{{ssvepExportMessage}}</p></details>
               <p v-if="ssvepResultText && !['待分类','待采集'].includes(ssvepResultText)" class="inline-state">{{ ssvepStatusMessage }}</p>
               <div class="step-footer"><button class="ghost-btn" @click="ssvepPage='setup'">← 刺激设置</button><button class="primary-btn" @click="ssvepPage='online'">下一步：在线识别 →</button></div>
             </article>
@@ -597,6 +694,9 @@
         </div>
        </section>
       </div>
+      <div v-if="recordingNameDialog" class="session-name-backdrop" @keydown.esc="finishRecordingName(false)"><form class="session-name-modal" role="dialog" aria-modal="true" aria-label="采集命名" @submit.prevent="finishRecordingName(true)"><h2>采集命名</h2><label>被试编号<input v-model="recordingNameSubject" :readonly="recordingNameSubjectLocked" maxlength="40" /></label><label>保存名称<input ref="recordingNameField" v-model="recordingNameInput" :placeholder="recordingNameSubject+'_'+recordingNameTask" maxlength="80" /></label><p v-if="recordingNameError" role="alert">{{recordingNameError}}</p><div class="button-row"><button type="button" class="secondary-btn" @click="finishRecordingName(false)">取消</button><button class="primary-btn" type="submit">开始采集</button></div></form></div>
+      <div v-if="ssvepNameDialog" class="session-name-backdrop" @keydown.esc="ssvepFinishName(false)"><form class="session-name-modal" role="dialog" aria-modal="true" aria-label="新建校准" @submit.prevent="ssvepFinishName(true)"><h2>新建校准</h2><label>校准名称<input ref="ssvepNameField" v-model="ssvepNameInput" maxlength="80" /></label><p v-if="ssvepNameError" role="alert">{{ssvepNameError}}</p><div class="button-row"><button type="button" class="secondary-btn" @click="ssvepFinishName(false)">取消</button><button class="primary-btn" type="submit">创建</button></div></form></div>
+      <div v-if="gazeTarget" class="gaze-calibration-dot" :style="{left:gazeTarget.x+'px',top:gazeTarget.y+'px'}" role="img" aria-label="请注视黄色目标，无需点击"><span>{{Math.round(gazeCaptureProgress*100)}}%</span></div><div v-if="gazeTarget" class="gaze-progress" role="status">{{gazeMessage}}</div>
     </div>
 
     <script type="module" src="./app.js"></script>

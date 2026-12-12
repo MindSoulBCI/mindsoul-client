@@ -1,0 +1,36 @@
+{
+  "experiment_name": "Chinese EEG Keyword and Intent Imagery",
+  "base_seed": 20261116,
+  "planned_participants": 10,
+  "planned_sessions_per_participant": 3,
+  "imagery_repetitions_per_class": 12,
+  "soft_read_repetitions_per_active_class": 1,
+  "blocks_per_task": 2,
+  "display": {
+    "full_screen": true,
+    "screen_index": 0,
+    "background_rgb": [-0.35, -0.35, -0.35],
+    "text_rgb": [1.0, 1.0, 1.0],
+    "font": "",
+    "cue_height": 0.13,
+    "symbol_height": 0.1
+  },
+  "timing_seconds": {
+    "opening_rest": 60,
+    "cue": 0.8,
+    "delay": 0.5,
+    "imagery": 2.5,
+    "soft_read": 2.5,
+    "rest_min": 1.2,
+    "rest_max": 1.8,
+    "soft_read_rest_min": 2.0,
+    "soft_read_rest_max": 2.5
+  },
+  "trigger": {
+    "backend": "none",
+    "pulse_width_seconds": 0.01,
+    "parallel_address": "0x0378",
+    "serial_port": "COM3",
+    "serial_baudrate": 115200
+  }
+}

@@ -1,0 +1,9 @@
+class_id,class_name_zh,task,instruction,active
+in_open,打开,intent,圆点出现后想象自然说出“打开”一次,1
+in_close,关闭,intent,圆点出现后想象自然说出“关闭”一次,1
+in_increase,增加,intent,圆点出现后想象自然说出“增加”一次,1
+in_decrease,减少,intent,圆点出现后想象自然说出“减少”一次,1
+in_stop,停止,intent,圆点出现后想象自然说出“停止”一次,1
+in_help,求助,intent,圆点出现后想象自然说出“求助”一次,1
+in_pause,暂停,intent,圆点出现后在心里默念“暂停”一次,1
+in_confirm,确认,intent,圆点出现后在心里默念“确认”一次,1

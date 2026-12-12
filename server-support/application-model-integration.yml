@@ -1,0 +1,4 @@
+# Opt-in profile: append to the existing production profile; never activate local.
+brain-token:
+  billing-enabled: true
+  meter-url: ${BRAINTOKEN_METER_URL:http://182.150.59.12:8502/model-api/braintoken/meter}

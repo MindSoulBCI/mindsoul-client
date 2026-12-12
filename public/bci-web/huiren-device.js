@@ -16,14 +16,17 @@ function savedSettings(){try{const saved=JSON.parse(localStorage.getItem('bci.hu
  d.channelMap=validateHuirenMap(d.channelMap);d.channelLabels=huirenLabels(d.channelMap);return d;
 }catch{return huirenDefaults();}}
 export const huirenMixin={
- data(){return{huirenSettings:savedSettings(),huirenPorts:[],huirenPortsBusy:false,huirenBusy:false,huirenCancel:false,huirenDisposed:false,huirenSubjectReady:false,huirenChannel:1,huirenStatus:null,huirenMessage:'',huirenScanResults:[],huirenProgress:'',huirenMappingOpen:false,huirenDraftMap:Array(32).fill(null),huirenSelectedPosition:'Fp2',huirenBinding:0,huirenMapError:''};},
+ data(){return{huirenHealth:null,huirenHealthTimer:null,huirenHealthBusy:false,huirenHealthExport:'',huirenSettings:savedSettings(),huirenPorts:[],huirenPortsBusy:false,huirenBusy:false,huirenCancel:false,huirenDisposed:false,huirenSubjectReady:false,huirenChannel:1,huirenStatus:null,huirenMessage:'',huirenScanResults:[],huirenProgress:'',huirenMappingOpen:false,huirenDraftMap:Array(32).fill(null),huirenSelectedPosition:'Fp2',huirenBinding:0,huirenMapError:''};},
  computed:{isHuiren(){return this.selectedEegProfileId===HUIREN_ID;},huirenCanMeasure(){return this.isHuiren&&this.pyConnected&&this.pyCapabilities.impedance&&this.huirenSubjectReady&&!this.contactCollectionActive&&!this.huirenBusy&&this.huirenMappedChannels.length>0;},
   huirenMappedChannels(){return (this.huirenSettings.channelMap||[]).map((position,i)=>({position,channel:i+1})).filter(c=>c.position);},
   huirenMapNodes(){return HUIREN_POSITIONS.map(position=>({position,x:HUIREN[position.toUpperCase()][0],y:HUIREN[position.toUpperCase()][1],channel:this.huirenDraftMap.indexOf(position)+1}));},
   huirenSelectedHardware(){return (this.huirenSettings.channelMap||[]).indexOf(this.huirenSelectedPosition)+1;}
  },
- beforeUnmount(){this.huirenDisposed=true;this.huirenStop();},
+ beforeUnmount(){clearInterval(this.huirenHealthTimer);this.huirenDisposed=true;this.huirenStop();},
+ mounted(){this.huirenHealthTimer=setInterval(()=>this.huirenReadHealth(false),2000);},
  methods:{
+  async huirenReadHealth(includeHistory=false){if(!this.isHuiren||!this.pyConnected||!this.hasBridge||this.huirenHealthBusy)return;this.huirenHealthBusy=true;try{const r=await this.tauriGlobal.core.invoke('protocol_request',{message:this.createEnvelope('py','/bci/device/acquisition-health',{includeHistory})});if(r.kind==='error')throw Error(r.payload?.message);const data=r.payload;if(includeHistory)return data;this.huirenHealth={...data,history:undefined,events:undefined,rawTailUv:undefined};}catch(e){this.huirenHealthExport=this.formatError(e);}finally{this.huirenHealthBusy=false;}},
+  async huirenExportHealth(){try{const data=await this.huirenReadHealth(true);if(!data)return;data.display={acquisitionGapCount:this.acquisitionGapCount,displaySkippedFrames:this.eegPacketLoss,band:this.eegDisplayFilter,notch:this.eegNotch,sensitivityUv:this.eegSensitivity,lastFrameAgeMs:performance.now()-this.eegLastFrameAt};const r=await this.tauriGlobal.core.invoke('export_eeg_files',{files:[{name:'Huiren-acquisition-monitor-'+Date.now()+'.json',contents:JSON.stringify(data,null,2)}]});this.huirenHealthExport='已导出：'+r.path;}catch(e){this.huirenHealthExport=this.formatError(e);}},
   huirenUsbPreset(){
    if(this.pyConnected||this.deviceConfigLocked)return;
    const {serialPort,channelMap}=this.huirenSettings;

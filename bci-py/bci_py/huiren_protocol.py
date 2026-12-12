@@ -72,7 +72,7 @@ def crc16_ccitt_false(data):
 class HuirenFrameParser:
     def __init__(self,firmware='vendor_crc',byte_order='auto'):
         self.firmware=firmware;self.byte_order=byte_order;self.buffer=bytearray();self.frames_ok=0;self.crc_errors=0
-        self.dropped=0;self.duplicates=0;self.last_seq=None;self.selected=None;self.candidate=None;self.pending=[];self.last_bad_frame=None;self.discarded_bytes=0
+        self.dropped=0;self.duplicates=0;self.last_seq=None;self.selected=None;self.candidate=None;self.pending=[];self.last_bad_frame=None;self.last_valid_frame=None;self.discarded_bytes=0
     def feed(self,data):
         # Drain complete frames before bounding leftovers; high throughput reads are not truncated.
         self.buffer.extend(data);out=[]
@@ -90,7 +90,7 @@ class HuirenFrameParser:
             if not matches:
                 self.last_bad_frame=f.hex();self.discarded_bytes+=1
                 self.crc_errors+=1;self.pending=[];self.candidate=None;del self.buffer[:1];continue
-            order=matches[0];del self.buffer[:104];self.frames_ok+=1
+            order=matches[0];self.last_valid_frame=f;del self.buffer[:104];self.frames_ok+=1
             raw=[int.from_bytes(f[5+i*3:8+i*3],'big',signed=True) for i in range(32)]
             row=dict(seq=f[2],cnt=int.from_bytes(f[3:5],'big'),raw=raw,battery=f[101])
             if not self.selected:

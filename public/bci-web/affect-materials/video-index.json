@@ -1,0 +1,106 @@
+{
+  "VID_108": {
+    "name": "VID_108.webm",
+    "relative_path": "emotion/videos/VID_108.webm",
+    "size": 4687967,
+    "duration_s": 33.701,
+    "sha256": "8fb49ad4d69af8a070c66c2fb796dc8bca175ab7887ef8c6e4a408ba245b8161",
+    "source": "OpenLAV"
+  },
+  "VID_119": {
+    "name": "VID_119.webm",
+    "relative_path": "emotion/videos/VID_119.webm",
+    "size": 2969988,
+    "duration_s": 32.441,
+    "sha256": "a62af367fec731e6b806c9fe73328e82c34d140fc27a37f22268ea80617e5521",
+    "source": "OpenLAV"
+  },
+  "VID_121": {
+    "name": "VID_121.webm",
+    "relative_path": "emotion/videos/VID_121.webm",
+    "size": 9433494,
+    "duration_s": 59.881,
+    "sha256": "0ee762b7aafb903f0461a9355105a04f9cda67cb051485079973c56105a5a15d",
+    "source": "OpenLAV"
+  },
+  "VID_122": {
+    "name": "VID_122.webm",
+    "relative_path": "emotion/videos/VID_122.webm",
+    "size": 3474263,
+    "duration_s": 23.541,
+    "sha256": "1bd1a0f821e41970446fa44264fd8660efb2dbf7b74cf7c37f73e4aab1dd308c",
+    "source": "OpenLAV"
+  },
+  "VID_508": {
+    "name": "VID_508.webm",
+    "relative_path": "emotion/videos/VID_508.webm",
+    "size": 9271898,
+    "duration_s": 44.341,
+    "sha256": "9bf2b7784a832dd2a4720f3a5916ec959b85d69bebd99dbb0e6ea45d3ebaa05f",
+    "source": "OpenLAV"
+  },
+  "VID_517": {
+    "name": "VID_517.webm",
+    "relative_path": "emotion/videos/VID_517.webm",
+    "size": 33225350,
+    "duration_s": 44.901,
+    "sha256": "93c36aad1e73df4878157b7cfd92de8d2fd9e6840f02a7e00337c88dc5ee581b",
+    "source": "OpenLAV"
+  },
+  "VID_522": {
+    "name": "VID_522.webm",
+    "relative_path": "emotion/videos/VID_522.webm",
+    "size": 9834164,
+    "duration_s": 36.701,
+    "sha256": "b28f2bbfe5b24494e8c06ca4cf39750e9bd401206ca26bd31b2b053c21592444",
+    "source": "OpenLAV"
+  },
+  "VID_712": {
+    "name": "VID_712.webm",
+    "relative_path": "emotion/videos/VID_712.webm",
+    "size": 10314818,
+    "duration_s": 61.981,
+    "sha256": "82b047d42d908022ffa29dcdaeedfe61af90c297a75c3d5542f97d4e27577e91",
+    "source": "OpenLAV"
+  },
+  "VID_1002": {
+    "name": "VID_1002.webm",
+    "relative_path": "emotion/videos/VID_1002.webm",
+    "size": 16588586,
+    "duration_s": 20.501,
+    "sha256": "77aaa9ba0e2b2dec4e3fc5ad7cc649b16809d587bc335eb50ce8408278f010f2",
+    "source": "OpenLAV"
+  },
+  "VID_1004": {
+    "name": "VID_1004.webm",
+    "relative_path": "emotion/videos/VID_1004.webm",
+    "size": 12628628,
+    "duration_s": 35.541,
+    "sha256": "5ebb2f2dabec6f3a31c8909544f7dc8d26c29b829cc7ba0302cbca9d1115c377",
+    "source": "OpenLAV"
+  },
+  "VID_1005": {
+    "name": "VID_1005.webm",
+    "relative_path": "emotion/videos/VID_1005.webm",
+    "size": 19483572,
+    "duration_s": 30.561,
+    "sha256": "5efd7752caca12a5544ddd5d26db51796818c2f7c7f8065d4b5ca6d3e2bc1105",
+    "source": "OpenLAV"
+  },
+  "VID_1007": {
+    "name": "VID_1007.webm",
+    "relative_path": "emotion/videos/VID_1007.webm",
+    "size": 15579812,
+    "duration_s": 30.621,
+    "sha256": "021ea3f1bc7d748ad149e6221a3f105e05bac0c674f60b05128ae6d842ab8972",
+    "source": "OpenLAV"
+  },
+  "VID_1013": {
+    "name": "VID_1013.webm",
+    "relative_path": "emotion/videos/VID_1013.webm",
+    "size": 16501120,
+    "duration_s": 35.701,
+    "sha256": "17d946fa473a76ebb76dfcabb1abb60aa42b1cc2843e6e909ae4798cb466c9c6",
+    "source": "OpenLAV"
+  }
+}

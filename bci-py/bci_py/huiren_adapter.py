@@ -28,7 +28,7 @@ class HuirenSerialAdapter:
         self._cv=threading.Condition();self._write_lock=threading.Lock();self._op=threading.Lock();self._cancel=threading.Event();self._measure_cancel=threading.Event()
         self._queue=deque();self._capture=False;self._streaming=False;self._fault=None;self._dirty=False;self._measuring=False
         self._capture_epoch=0;self._generation=0;self._received=0;self._battery=None;self._samples=0;self._rows={};self._active_channel=None;self._started_by_command=False
-        self._rx_bytes=0;self._rx_reads=0;self._raw_logs=0;self._last_rx=None;self._last_valid=None;self._valid_seen=0;self._diag_at=time.monotonic();self._diag_frames=0;self._observed_rate=None;self._window_resets=0;self._rate_mismatch_windows=0;self._rate_fault=None
+        self._rx_bytes=0;self._rx_reads=0;self._raw_logs=0;self._last_rx=None;self._last_valid=None;self._valid_seen=0;self._diag_at=time.monotonic();self._diag_frames=0;self._observed_rate=None;self._window_resets=0;self._rate_mismatch_windows=0;self._rate_fault=None;self._max_rx_gap=0.;self._read_latency_ms=0.;self._last_drain=None;self._queue_peak=0
         self._parser=HuirenFrameParser(self.config['firmware'],self.config['crcByteOrder']);self.client_ip=None
     @property
     def streaming(self):return self._streaming
@@ -63,7 +63,7 @@ class HuirenSerialAdapter:
             ser.port=self.config['serialPort']
             if not ser.is_open:ser.open()
             self._serial=ser;self._generation+=1;self._cancel.clear();self._fault=None;self._dirty=False;self._rows={};self._received=0;self._samples=0;self._started_by_command=False
-            self._rx_bytes=0;self._rx_reads=0;self._raw_logs=0;self._last_rx=None;self._last_valid=None;self._valid_seen=0;self._diag_at=time.monotonic();self._diag_frames=0;self._observed_rate=None;self._window_resets=0;self._rate_mismatch_windows=0;self._rate_fault=None
+            self._rx_bytes=0;self._rx_reads=0;self._raw_logs=0;self._last_rx=None;self._last_valid=None;self._valid_seen=0;self._diag_at=time.monotonic();self._diag_frames=0;self._observed_rate=None;self._window_resets=0;self._rate_mismatch_windows=0;self._rate_fault=None;self._max_rx_gap=0.;self._read_latency_ms=0.;self._last_drain=None;self._queue_peak=0
             logger.info('HUIREN_CONNECT port=%s firmware=%s baud=%s rate=%s gain=%s dtr=%s rts=%s framing=8N1 flow=none',self.config['serialPort'],self.config['firmware'],self.config['baudRate'],self.sampling_rate,self.config['gain'],ser.dtr,ser.rts)
             time.sleep(self.BOOT_SETTLE_SEC)
             self._send('ss',ser) if self.config['firmware']=='vendor_crc' else None
@@ -120,7 +120,7 @@ class HuirenSerialAdapter:
         logger.error('HUIREN_CAPTURE_FAULT %s',message)
 
     def _diagnose_rx(self,raw,bad_before):
-        now=time.monotonic();self._rx_reads+=1;self._rx_bytes+=len(raw);self._last_rx=now
+        now=time.monotonic();self._max_rx_gap=max(self._max_rx_gap,now-self._last_rx) if self._last_rx is not None else self._max_rx_gap;self._rx_reads+=1;self._rx_bytes+=len(raw);self._last_rx=now
         if self._parser.frames_ok!=self._valid_seen:
             self._last_valid=now;self._valid_seen=self._parser.frames_ok
         changed=self._parser.crc_errors!=bad_before
@@ -139,20 +139,22 @@ class HuirenSerialAdapter:
             self._diag_at=now;self._diag_frames=self._parser.frames_ok
 
     def _diagnostics(self):
-        return dict(port=self.config['serialPort'],firmware=self.config['firmware'],baudRate=self.config['baudRate'],
+        return dict(port=self.config['serialPort'],firmware=self.config['firmware'],baudRate=self.config['baudRate'],gain=self.config['gain'],channelMap=self.config['channelMap'],crcByteOrder=self._parser.selected,lastBadFrameHex=self._parser.last_bad_frame,lastValidFrameHex=self._parser.last_valid_frame.hex() if self._parser.last_valid_frame else None,
             serialDtr=self.config['serialDtr'],serialRts=self.config['serialRts'],rateControl=self.config['rateControl'],startMode=self.config['startMode'],validatedRows=self._received,
             configuredRate=self.sampling_rate,observedFramesPerSecond=round(self._observed_rate,1) if self._observed_rate is not None else None,
             rxBytes=self._rx_bytes,rxReads=self._rx_reads,queueSamples=len(self._queue),readerAlive=bool(self._reader and self._reader.is_alive()),rateMismatch=self._rate_fault,
             lastRxAgeSeconds=round(time.monotonic()-self._last_rx,2) if self._last_rx is not None else None,
             lastValidFrameAgeSeconds=round(time.monotonic()-self._last_valid,2) if self._last_valid is not None else None,
             validFrames=self._parser.frames_ok,checksumErrors=self._parser.crc_errors,lostFrames=self._parser.dropped,
-            discardedBytes=self._parser.discarded_bytes,windowResets=self._window_resets,channel=self._active_channel)
+            maxRxGapSeconds=round(self._max_rx_gap,3),readLatencyMs=round(self._read_latency_ms,1),queuePeakSamples=self._queue_peak,lastDrainAgeSeconds=round(time.monotonic()-self._last_drain,2) if self._last_drain is not None else None,discardedBytes=self._parser.discarded_bytes,windowResets=self._window_resets,channel=self._active_channel)
 
     def _pump(self,ser,generation):
         try:
             while generation==self._generation and not self._cancel.is_set():
                 epoch=self._capture_epoch
+                read_started=time.monotonic()
                 raw=ser.read(min(max(1,getattr(ser,'in_waiting',0)),16384))
+                self._read_latency_ms=(time.monotonic()-read_started)*1000
                 if not raw:continue
                 with self._cv:
                     if epoch!=self._capture_epoch:continue
@@ -176,7 +178,7 @@ class HuirenSerialAdapter:
                                 self._queue.clear();self._window_resets+=1
                             else:
                                 self._capture_fault('慧仁创欣接收积压溢出，当前连续采集已中止');continue
-                        self._queue.append(row['raw'])
+                        self._queue.append(row['raw']);self._queue_peak=max(self._queue_peak,len(self._queue))
                     self._cv.notify_all()
         except Exception as error:
             logger.exception('HUIREN_READER_EXIT port=%s',self.config['serialPort'])
@@ -230,7 +232,7 @@ class HuirenSerialAdapter:
         if self._measuring:raise HuirenProtocolError('阻抗数据不能用于正式采集')
         count=int(point_num or self.chunk_samples);raw=self._take(count)
         if self._dirty:raise HuirenProtocolError('硬件增益未恢复')
-        count=len(raw);self._samples+=count
+        count=len(raw);self._samples+=count;self._last_drain=time.monotonic()
         return (raw[:,self.active_indices]*(4.5/self.config['gain']/(8388608-1)*1e6)).T,np.arange(count)/self.sampling_rate
     def stop_stream(self):
         was=self._capture;self._streaming=False

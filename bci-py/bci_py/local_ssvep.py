@@ -1,3 +1,4 @@
+from .display_names import display_name
 """Project1 SSVEP on the existing acquisition stream, never a second SDK reader."""
 from collections import deque
 from types import SimpleNamespace
@@ -26,6 +27,7 @@ class LocalSSVEP:
         self.archive = None
         self.source = None
         self.quality_audit = None
+        self.session_name = ""
 
     def clear(self):
         with self.condition:
@@ -38,6 +40,7 @@ class LocalSSVEP:
             self.model_key = None
             self.archive = None
             self.quality_audit = None
+            self.session_name = ""
             self.condition.notify_all()
 
     def interrupt(self, missing=0):
@@ -268,7 +271,7 @@ class LocalSSVEP:
         if self.archive is None:
             self.archive = self.base / ('ssvep-' + uuid.uuid4().hex[:12])
             self.archive.mkdir(parents=True)
-            manifest = dict(format='mindsoul-ssvep-calibration-v1', source=self.source,
+            manifest = dict(format='mindsoul-ssvep-calibration-v1', name=self.session_name or time.strftime('校准 %Y-%m-%d %H:%M'), source=self.source,
                 channels=[labels[i] for i in indices], electrodes=names, samplingRate=rate,
                 freqs=freqs, windowTime=window, refreshRate=refresh, stimulusLayout=layout, trials=[],
                 contactQualityAudit=dict(self.quality_audit or {}),
@@ -290,12 +293,22 @@ class LocalSSVEP:
             for file in sorted(self.base.glob('ssvep-*/session.json'), reverse=True):
                 try:
                     m = json.loads(file.read_text(encoding='utf-8'))
-                    found.append(dict(id=file.parent.name, path=str(file.parent), source=m['source'],
+                    found.append(dict(name=display_name(m.get('name')) or time.strftime('校准 %Y-%m-%d %H:%M',time.localtime(m.get('createdAt',0)/1000)), id=file.parent.name, path=str(file.parent), source=m['source'],
                         trials=len(m['trials']), counts={label: sum(t['label'] == label for t in m['trials']) for label in ('A','B')},
                         channels=m['channels'], freqs=m['freqs'], windowTime=m['windowTime'], refreshRate=m['refreshRate'], stimulusLayout=m.get('stimulusLayout', {})))
                 except (OSError, ValueError, KeyError):
                     continue
         return found[:100]
+
+    def rename_calibration(self,session_id,name):
+        name=str(name or '').strip()
+        if not name or len(name)>80 or any(ord(c)<32 for c in name):raise ValueError('请输入 1–80 个可见字符')
+        with self.busy:
+            if session_id not in {s['id'] for s in self.list_calibrations()}:raise ValueError('请选择已保存校准')
+            path=self.base/session_id/'session.json';data=json.loads(path.read_text(encoding='utf-8'));data['name']=name
+            temp=path.with_suffix('.tmp');temp.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8');temp.replace(path)
+            if self.archive and self.archive.name==session_id:self.session_name=name
+            return dict(name=name,sessionId=session_id)
 
     def calibration_trials(self, session_id):
         if not self.base or session_id not in [item['id'] for item in self.list_calibrations()]:
@@ -358,15 +371,23 @@ class LocalSSVEP:
                 self.model = model
                 self.model_key = (freqs, window, tuple(labels.index(h) for h in hardware), tuple(names), rate, generation, refresh, layout_key)
                 self.archive = folder
+                self.session_name = display_name(m.get('name')) or time.strftime('校准 %Y-%m-%d %H:%M',time.localtime(m.get('createdAt',0)/1000))
                 if excluded:
                     tmp=folder/'session.tmp'
                     tmp.write_text(json.dumps(m,ensure_ascii=False,indent=2),encoding='utf-8')
                     tmp.replace(folder/'session.json')
-            return dict(archive=str(folder), adaptationTrials=model._adaptation_trials, counts={label: sum(t['label'] == label for t in m['trials']) for label in ('A','B')})
+            from .model_usage import input_usage
+            restored = dict(archive=str(folder), adaptationTrials=model._adaptation_trials, counts={label: sum(t['label'] == label for t in m['trials']) for label in ('A','B')})
+            if m['trials']:
+                restored['model_input_usage'] = input_usage('ssvep-restore-'+uuid.uuid4().hex,'SSVEP',len(hardware),rate,round(window*rate)*len(m['trials']),source)
+            return restored
         finally:
             self.busy.release()
 
-    def reset_model(self):
+    def reset_model(self, name=None):
+        if name is not None:
+            name=str(name).strip()
+            if not name or len(name)>80 or any(ord(c)<32 for c in name):raise ValueError('校准名称需为 1–80 个可见字符')
         if not self.busy.acquire(blocking=False):
             raise RuntimeError('SSVEP 正在执行，请稍后重置')
         try:
@@ -374,5 +395,6 @@ class LocalSSVEP:
                 self.model = None
                 self.model_key = None
                 self.archive = None
+                self.session_name = name or ""
         finally:
             self.busy.release()

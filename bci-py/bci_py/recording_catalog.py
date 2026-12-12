@@ -9,8 +9,6 @@ from pathlib import Path
 
 
 def save_segment(artifact, *, channel_labels, sampling_rate, sample_count, simulated):
-    if artifact['kind'] != 'manual':
-        return
     path = Path(artifact['filePath'])
     data = {**artifact, 'channelLabels': channel_labels, 'samplingRate': sampling_rate,
             'sampleCount': sample_count, 'signalDurationSeconds': sample_count / sampling_rate,
@@ -29,7 +27,7 @@ class RecordingCatalog:
     def list(self, active_paths=()):
         active = {Path(p).resolve() for p in active_paths}
         segments = []
-        for path in self.root.glob('**/manual-*.bdf'):
+        for path in self.root.glob('**/*.bdf'):
             source = path.resolve()
             if not source.is_relative_to(self.root) or source in active:
                 continue
@@ -57,7 +55,7 @@ class RecordingCatalog:
                                  'filePath': str(source), 'fileName': source.name,
                                  'fileSizeBytes': source.stat().st_size,
                                  'simulated': 'virtual-replay-tests' in source.relative_to(self.root).parts,
-                                 'kind': 'manual'})
+                                 'kind': data.get('kind','manual')})
             except (OSError, ValueError, KeyError, RuntimeError):
                 continue
         return sorted(segments, key=lambda item: item['startedAt'], reverse=True)
@@ -88,6 +86,12 @@ class RecordingCatalog:
                     marker = source.with_suffix('.jsonl')
                     if marker.is_file() and marker.resolve().is_relative_to(self.root):
                         archive.write(marker, folder + '/' + marker.name)
+                    for sidecar in [source.with_suffix('.mapping.json'), source.with_suffix('.segment.json'), source.with_suffix('.events.csv')]:
+                        if sidecar.is_file() and sidecar.resolve().is_relative_to(self.root):
+                            archive.write(sidecar, folder + '/' + sidecar.name)
+                    for task_file in ('session.json','events.jsonl','events.csv','schedule.csv','final_events.csv'):
+                        sibling=source.parent/task_file
+                        if sibling.is_file() and sibling.resolve().is_relative_to(self.root): archive.write(sibling,folder+'/'+task_file)
                     metadata = {k: v for k, v in item.items() if k not in ('filePath', 'markerPath')}
                     metadata['folder'] = folder
                     archive.writestr(folder + '/metadata.json', json.dumps(metadata, ensure_ascii=False, indent=2))
